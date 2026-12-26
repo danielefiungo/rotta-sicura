@@ -1,0 +1,39 @@
+{
+  "name": "rotta-sicura",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Gioco 3D di navigazione e programmazione visuale, in italiano, per browser.",
+  "license": "GPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/danielefiungo/rotta-sicura.git"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "vite",
+    "tipi": "tsc --noEmit",
+    "test": "vitest run",
+    "test:continuo": "vitest",
+    "test:browser": "playwright test",
+    "build": "tsc --noEmit && vite build && node strumenti/controlla-build.ts",
+    "anteprima": "node strumenti/anteprima.ts",
+    "audio": "node strumenti/genera-audio.ts",
+    "collaudo": "node collaudo/risolutore-cli.ts"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@fontsource/andika": "^6.0.0",
+    "@fontsource/baloo-2": "^6.0.0",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.188.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}
