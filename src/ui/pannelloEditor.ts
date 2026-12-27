@@ -53,6 +53,7 @@ export class PannelloEditor {
     const meta = Math.ceil(tipi.length / 2);
     this.palette.style.setProperty('--fila', String(tipi.length > 5 ? meta : tipi.length));
     this.palette.style.setProperty('--fila-stretta', String(tipi.length > 4 ? meta : tipi.length));
+    this.palette.classList.toggle('pochi', tipi.length < 5);
     svuota(this.palette, tipi.map((t) => {
       const b = h(`button.tessera.${FAMIGLIA[t]}`, {
         type: 'button', dati: { tipo: t }, 'aria-label': `Aggiungi ${nomePalette(t)}`,
@@ -154,9 +155,15 @@ export class PannelloEditor {
     k.preventDefault();
   }
 
+  /** Dopo un cambio di misura riporta in vista il punto su cui si stava lavorando. */
+  ritrova(): void {
+    const id = this.attivo?.id ?? this.editor().selezionato;
+    this.mostra(id, !id && !this.bloccato);
+  }
+
   /** Porta in vista un blocco, senza spostare il resto della pagina. */
-  mostra(id: string, conFessura = false): void {
-    const el = this.foglio.querySelector<HTMLElement>(`[data-blocco="${id}"] > .testa`);
+  mostra(id: string | null, conFessura = false): void {
+    const el = id ? this.foglio.querySelector<HTMLElement>(`[data-blocco="${id}"] > .testa`) : null;
     const f = conFessura ? this.foglio.querySelector<HTMLElement>('.fessura.scelta') : null;
     const area = this.foglio.getBoundingClientRect();
     for (const x of [el, f]) {

@@ -21,6 +21,10 @@
   --rilievo: inset 0 2px 0 #fff, 0 5px 0 #a9c3cf, 0 12px 26px rgb(0 40 62 / .34);
   --rilievo-basso: inset 0 1px 0 #fff, 0 3px 0 #a9c3cf, 0 6px 14px rgb(0 40 62 / .28);
   color-scheme: light;
+  /* Tacca e angoli tondi dei telefoni: zero altrove. */
+  --sx: env(safe-area-inset-left, 0px);
+  --dx: env(safe-area-inset-right, 0px);
+  --giu: env(safe-area-inset-bottom, 0px);
   --ondine: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='360' fill='none' stroke='%23fff' stroke-width='2.500' stroke-linecap='round' stroke-opacity='.17'%3E%3Cpath d='M60 70q16-8 34 0M88 88q14-6 28 0M330 40q16-8 34 0M300 160q14-6 30 0M326 176q14-7 30 0M130 230q16-8 34 0M440 260q14-6 30 0M466 246q12-6 26 0M220 320q16-8 32 0'/%3E%3C/svg%3E");
 }
 /* Baloo 2 per titoli, tasti e blocchi. Le metriche sono ritoccate: le lettere stanno al centro dei bottoni. */
@@ -28,6 +32,8 @@
 @font-face { font-family: "Baloo 2"; font-weight: 800; font-display: swap; src: url("@fontsource/baloo-2/files/baloo-2-latin-800-normal.woff2") format("woff2"); ascent-override: 114%; descent-override: 46%; line-gap-override: 0%; }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
+/* Girando il telefono Safari ingrandirebbe i testi a modo suo. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body {
   font: 400 1rem/1.45 Andika, "Trebuchet MS", sans-serif;
   color: var(--inchiostro);
@@ -43,6 +49,7 @@ h1, h2, h3 { font-family: var(--titoli); font-weight: 800; line-height: 1.05; te
 h1, h2 { text-transform: uppercase; }
 button, input { font: inherit; color: inherit; }
 #app { height: 100dvh; }
+.solo-telefono, .bottone.solo-telefono { display: none; }
 .nascosto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .icona { width: 1.35em; height: 1.35em; flex: none; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .boa-icona { width: 1.5em; height: 1.5em; flex: none; }
@@ -101,7 +108,7 @@ button, input { font: inherit; color: inherit; }
 
 /* ------------------------------------------------------------------ gioco */
 .gioco {
-  height: 100%; position: relative; overflow: hidden; display: grid; gap: 10px 18px; padding: 12px 14px max(16px, env(safe-area-inset-bottom));
+  height: 100%; position: relative; overflow: hidden; display: grid; gap: 10px 18px; padding: 12px max(14px, var(--dx)) max(16px, var(--giu)) max(14px, var(--sx));
   grid-template: "barra barra" auto "plancia mare" minmax(0, 1fr) / clamp(364px, 28vw, 420px) minmax(0, 1fr);
 }
 /* Il canvas copre tutta la schermata: ciò che gli sta sopra va alzato. */
@@ -279,7 +286,7 @@ button.colore { cursor: pointer; }
 
 .fessura { position: relative; min-height: 5px; width: 100%; border-radius: 6px; cursor: pointer; }
 .fessura::before { content: ""; position: absolute; inset: -5px 0; }
-.fessura:not(.scelta):not(.vuota):hover { background: #f26a1b55; }
+@media (hover: hover) { .fessura:not(.scelta):not(.vuota):hover { background: #f26a1b55; } }
 .fessura.scelta, .fessura.vuota { min-height: 38px; margin: 11px 0 5px; display: flex; align-items: center; padding: 0 12px; border: 2px dashed var(--inchiostro-tenue); color: var(--inchiostro-tenue); font-size: .92rem; background: #ffffffa6; border-radius: 10px; }
 .fessura.scelta { border-color: var(--arancio); color: var(--arancio-scuro); font-weight: 700; background: #fff4e8; }
 .fessura span { display: inline-flex; align-items: center; gap: 6px; }
@@ -462,7 +469,7 @@ section.casa { height: 100%; position: relative; overflow: hidden; display: grid
   .barra .radio span { display: none; }
   .barra .radio { padding-inline: 0; width: 54px; }
 }
-@media (orientation: portrait), (max-width: 760px) {
+@media (orientation: portrait), (max-width: 760px) and (min-height: 501px) {
   .gioco { grid-template: "barra" auto "mare" minmax(0, 1fr) "plancia" clamp(270px, 35dvh, 440px) / minmax(0, 1fr); }
   .gioco[data-fase="esito"] { grid-template-rows: auto minmax(0, 1fr) clamp(300px, 43dvh, 520px); }
   .plancia { align-self: stretch; display: grid; grid-template: "foglio testa" auto "foglio alto" minmax(0, 1fr) "foglio basso" auto / minmax(0, 1fr) minmax(330px, 44%); }
@@ -483,53 +490,6 @@ section.casa { height: 100%; position: relative; overflow: hidden; display: grid
   .vignetta { height: 128px; }
   .vignetta b { left: -8px; }
 }
-@media (max-width: 640px) {
-  .gioco { padding: 8px 8px 12px; gap: 8px; }
-  .barra { gap: 8px; }
-  .targa { flex: 1; min-height: 52px; padding: 3px 8px 6px 5px; gap: 8px; }
-  /* La griglia si accende anche dalle Impostazioni: qui lo spazio serve al nome della missione. */
-  .capsula [aria-label="Griglia"] { display: none; }
-  .targa .casa { width: 42px; height: 42px; min-width: 42px; }
-  .barra h1 { font-size: 1.05rem; }
-  .barra.semplice h1 { font-size: 1.3rem; }
-  .barra.semplice { flex-wrap: wrap; }
-  .barra.semplice .targa { flex: 1 0 100%; }
-  .progresso { font-size: .92rem; }
-  .tessera.decisione { font-size: .8rem; }
-  .barra .titolo p { display: none; }
-  .strumenti { gap: 6px; }
-  .capsula { padding: 3px; gap: 0; border-radius: 16px; }
-  .capsula .bottone { width: 40px; min-width: 40px; }
-  /* Accanto agli obiettivi, così il nome della missione ha posto. */
-  .barra .radio { position: absolute; right: 0; top: calc(100% + 6px); width: 48px; min-height: 46px; min-width: 48px; border-radius: 16px; }
-  .gioco:has(.radio) .obiettivi { padding-right: 54px; }
-  .obiettivi { gap: 6px; min-height: 42px; }
-  .percorso, .effetto, .porto { min-height: 42px; }
-  .porto, .effetto { font-size: .98rem; }
-  /* Durante la prova bastano i segni: lo spazio serve alla mappa. Il testo resta per chi ascolta. */
-  .gioco:not([data-fase="pianifica"]) :is(.porto, .effetto:not(.lettura)) > span:not(.scudi), .effetto .prefisso { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .gioco:not([data-fase="pianifica"]) .porto { padding-right: .7em; }
-  .plancia, .gioco[data-fase="esito"] .plancia { display: flex; }
-  .foglio { min-height: 84px; flex: 1 4 auto; }
-  .intestazione { padding-top: 4px; }
-  .gioco[data-fase="esito"] { grid-template-rows: auto minmax(0, 1fr) 58dvh; }
-  .gioco[data-fase="esito"] .alto, .alto { padding: 10px 10px 2px; }
-  .alto:empty { display: none; }
-  .basso { padding: 2px 10px 14px; }
-  .rotta { grid-template-columns: 1fr 1fr; }
-  .rotta::before { display: none; }
-  .esempio { grid-template-columns: 1fr; }
-  .carte { flex-direction: row; right: 12px; }
-  .carta { flex: 0 1 100px; height: 52px; min-height: 0; grid-template: minmax(0, 1fr) / 38px 1fr; align-items: center; white-space: normal; line-height: 1.1; }
-  .piu-mappe .cima { left: 0; width: 100%; top: 60px; height: calc(100% - 60px); }
-  .gioco[data-fase="esito"] .banco { display: none; }
-  .gioco:is([data-fase="prova"], [data-fase="esito"]) .carte { display: none; }
-  .gioco:is([data-fase="prova"], [data-fase="esito"]) .cima { top: 0; height: 100%; }
-  .legenda, .angolo .messaggi { position: fixed; inset: auto 8px 8px; z-index: 50; width: auto; max-height: 62dvh; }
-}
-@media (max-width: 380px) {
-  .barra .titolo h1 { font-size: .9rem; }
-}
 @media (max-height: 760px) and (orientation: landscape) {
   .gioco { gap: 8px 16px; padding-block: 10px 13px; }
   .tessera { min-height: 50px; }
@@ -537,6 +497,203 @@ section.casa { height: 100%; position: relative; overflow: hidden; display: grid
   .bottone.salpa { min-height: 54px; }
   .basso { padding-bottom: 14px; }
   .insegna { font-size: clamp(3.600rem, 14vh, 5.500rem); }
+}
+/* --------------------------------------------------------------- telefono */
+/* Vale per i due versi: dritto (stretto) e coricato (basso). */
+@media (max-width: 640px), (max-height: 500px) {
+  .bottone.solo-telefono { display: inline-flex; }
+  .barra { gap: 6px; }
+  .targa { flex: 1; min-height: 48px; padding: 2px 8px 5px 4px; gap: 8px; border-radius: 16px; }
+  .targa .casa { width: 42px; height: 42px; min-width: 42px; }
+  .barra h1 { font-size: 1.05rem; }
+  .barra.semplice h1 { font-size: 1.3rem; }
+  /* Il compito sta nella Spiegazione e sul foglio ancora vuoto; la griglia si accende anche dalle Impostazioni. */
+  .barra .titolo p, .capsula [aria-label="Griglia"] { display: none; }
+  .strumenti { gap: 6px; }
+  .capsula { padding: 2px 3px 3px; gap: 0; border-radius: 16px; }
+  .capsula .bottone { width: 40px; min-width: 40px; }
+  .barra .radio { width: 46px; min-width: 46px; min-height: 44px; border-radius: 15px; }
+  .obiettivi { gap: 6px; min-height: 42px; }
+  .percorso, .effetto, .porto { min-height: 42px; }
+  .porto, .effetto { font-size: .98rem; }
+  /* Bastano i segni, che la Legenda spiega: lo spazio serve alla mappa. Il testo resta per chi ascolta e dove avanza posto. */
+  .porto > span, .effetto:not(.lettura) > span:not(.scudi), .effetto .prefisso { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .porto { padding-right: .7em; }
+  .gioco[data-fase="pianifica"]:not(.piu-mappe) .percorso:only-child .tappe:not(:has(li:nth-child(3))) + .porto > span { position: static; width: auto; height: auto; clip-path: none; }
+  .effetto { padding-inline: .7em; }
+  .gioco[data-fase="pianifica"] .scudi { display: none; }
+
+  .mare { position: relative; }
+  /* Le mappe partono dal bordo alto, accanto agli obiettivi: così si toccano tutte. */
+  .carte { left: 0; top: var(--sopra-carte); gap: 4px; max-height: calc(100% - var(--sopra-carte)); }
+  .piu-mappe .obiettivi { padding-left: 56px; }
+  .tappe:has(li:nth-child(5)) { gap: 3px; }
+  .tappe:has(li:nth-child(5)) li { width: 30px; height: 30px; }
+  .tappe:has(li:nth-child(5)) + .porto:not(.aperto)::before { display: none; }
+  .tappe.molte { display: grid; grid-template-columns: repeat(5, 22px); gap: 0 2px; padding-right: 3px; }
+  .tappe.molte:has(li) li { width: 21px; height: 20px; background: none; }
+  .tappe.molte:has(li) .boa-icona { width: 17px; height: 17px; }
+  .tappe.molte .ok { width: 13px; height: 13px; right: -2px; bottom: -1px; }
+  .tappe.fila:has(li:nth-child(4)) { gap: 16px; }
+  .tappe.fila:has(li:nth-child(4)) li { width: 30px; height: 30px; }
+  .tappe.fila:has(li:nth-child(4)) li:not(:last-child)::after { left: calc(100% + 2px); width: 7px; height: 7px; border-width: 3px 3px 0 0; }
+  .tappe.fila:has(li:nth-child(4)) .boa-icona { width: 21px; height: 21px; }
+  .carta { display: block; flex: 0 1 46px; width: 48px; min-height: 40px; padding: 3px; }
+  .nome-carta > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .nome-carta { position: absolute; right: -5px; bottom: -5px; width: 21px; height: 21px; display: grid; place-items: center; border-radius: 50%; background: var(--inchiostro); color: #fff; font: 800 .82rem/1 var(--titoli); }
+  .carta .segno { width: 22px; height: 22px; right: -8px; top: -6px; }
+  .piu-mappe .cima { left: 56px; width: calc(100% - 56px); }
+  .gioco:is([data-fase="prova"], [data-fase="esito"]) .carte, .gioco[data-fase="esito"] .lettura { display: none; }
+  .gioco:is([data-fase="prova"], [data-fase="esito"]) .obiettivi { padding-left: 0; }
+  .gioco:is([data-fase="prova"], [data-fase="esito"]) .cima { left: 0; width: 100%; }
+
+  .palette { gap: 8px 6px; }
+  .tessera { min-height: 56px; gap: 2px; }
+  .tessera .icona { width: 1.45em; height: 1.45em; }
+  .tessera.decisione { font-size: .8rem; }
+  .palette.pochi .tessera { font-size: 1rem; line-height: .95; }
+  .gioco:not([data-fase="pianifica"]) .palette, .gioco[data-fase="esito"] .banco { display: none; }
+  /* Prima le etichette, sotto la frase. L'altezza resta la stessa a ogni passo, così la mappa non balla. */
+  .racconto { align-content: center; min-height: 84px; padding: 7px 14px 8px; gap: 4px 8px; border-radius: 18px; }
+  .racconto p { order: 1; flex: 1 0 100%; font-size: 1.08rem; }
+  .racconto ul { flex-wrap: nowrap; overflow: hidden; }
+  .racconto :is(li, .dove, .passo) { font-size: .95rem; white-space: nowrap; }
+
+  .plancia, .gioco[data-fase="esito"] .plancia { display: flex; border-radius: 22px; }
+  .alto, .gioco[data-fase="esito"] .alto { padding: 10px 10px 2px; }
+  .alto:empty { display: none; }
+  .alto:has(.guida, .compito) { flex: none; }
+  .guida { padding: 8px 12px 2px 10px; border-radius: 14px; line-height: 1.3; }
+  .guida .ritratto { width: 46px; height: 46px; }
+  .alto > .compito { display: block; padding: 0 4px; font-size: 1.05rem; line-height: 1.3; }
+  .foglio { flex: 1 1 0; min-height: 60px; padding: 9px 10px; }
+  .testa { min-height: 42px; }
+  .intestazione { padding: 0 8px 2px 14px; min-height: 42px; }
+  .intestazione .avviso-limite { font-size: .9rem; line-height: 1.25; padding: 4px 10px; }
+  .gioco:not([data-fase="pianifica"]) .intestazione { display: none; }
+  .conta { font-size: 1.05rem; }
+  /* Con un blocco scelto gli attrezzi sono cinque: del conto restano i numeri. */
+  .intestazione:has([data-comando="elimina"]) .parola { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .traguardo { font-size: .9rem; }
+  .attrezzi { gap: 0; }
+  .basso { padding: 2px 9px 11px; gap: 7px; }
+  .riga { gap: 6px; }
+  .basso.pianifica :is([data-comando="passo"], [data-comando="intero"]), .trasporto .bottone { min-height: 54px; padding: 3px 2px; gap: 1px; font-size: .88rem; white-space: nowrap; flex-direction: column; line-height: 1; }
+  .basso.pianifica :is([data-comando="passo"], [data-comando="intero"]) { flex: 0 0 74px; }
+  .trasporto { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+  .bottone.salpa { min-height: 54px; font-size: 1.5rem; padding-inline: .6em; }
+  .sotto { flex-wrap: nowrap; }
+  .sotto .bottone { font-size: 1rem; padding-inline: .5em; white-space: nowrap; }
+  .sotto .velocita .bottone { min-width: 40px; }
+  .rivedi .sotto > .bottone .icona { display: none; }
+
+  .risultato { padding: 10px 14px; gap: 6px; border-radius: 16px; line-height: 1.35; }
+  .risultato h2 { font-size: 1.35rem; }
+  .risultato .medaglia { width: 34px; height: 34px; }
+  .risultato .premi .criterio { font-size: .92rem; }
+  /* A missione vinta contano i riconoscimenti; il programma si ritrova con Rivedi. */
+  .plancia:has(.vinto) .foglio { display: none; }
+
+  /* Vedi tutto: spariscono mappa e targhe, il programma prende il loro posto. La scena scivola sotto il foglio, il mare resta. */
+  .intero .barra, .intero .obiettivi, .intero .carte { display: none; }
+  .intero .scena { position: absolute; inset: 100% 0 auto; height: 320px; }
+
+  .rotta { grid-template-columns: 1fr 1fr; }
+  .rotta::before { display: none; }
+  .corpo-finestra { padding-inline: 16px; }
+}
+/* Dritto: barra, mappa con i comandi, programma. */
+@media (max-width: 480px), (max-width: 640px) and (min-height: 501px) {
+  .gioco { --sopra-carte: -50px; padding: 8px 8px max(10px, var(--giu)); gap: 6px; grid-template: "barra" auto "mare" minmax(0, 1fr) "plancia" clamp(232px, 42dvh, 360px) / minmax(0, 1fr); }
+  .gioco.piu-mappe { grid-template-rows: auto minmax(0, 1fr) clamp(232px, 40dvh, 360px); }
+  .gioco:has(.guida) { grid-template-rows: auto minmax(0, 1fr) clamp(296px, 47dvh, 360px); }
+  .gioco[data-fase="esito"] { grid-template-rows: auto minmax(96px, 1fr) fit-content(76dvh); }
+  .gioco.intero { grid-template: "mare" auto "plancia" minmax(0, 1fr) / minmax(0, 1fr); }
+  .gioco[data-fase="esito"] .foglio { flex: 0 1 auto; max-height: 92px; }
+  /* Accanto agli obiettivi, così il nome della missione ha posto. */
+  .barra .radio { position: absolute; right: 0; top: calc(100% + 6px); }
+  .gioco:has(.radio) .obiettivi { padding-right: 52px; }
+  .barra.semplice { flex-wrap: wrap; }
+  .barra.semplice .targa { flex: 1 0 100%; }
+  .progresso { font-size: .92rem; }
+  .esempio { grid-template-columns: 1fr; }
+  .legenda, .angolo .messaggi { position: fixed; inset: auto 8px 8px; z-index: 50; width: auto; max-height: 62dvh; }
+}
+/* Telefoni piccoli: i comandi in due file rinunciano all'icona finché si guarda la mappa. */
+@media (max-width: 480px) and (max-height: 620px) {
+  .gioco:not(.intero) .palette:not(.pochi) .tessera { min-height: 46px; padding-block: 2px 5px; font-size: .78rem; line-height: .95; }
+  .gioco:not(.intero) .palette:not(.pochi) .tessera .icona, .guida .ritratto { display: none; }
+  .guida { grid-template-columns: 1fr; }
+  .guida .bottone { grid-column: 1; }
+  .gioco:has(.guida) { grid-template-rows: auto minmax(0, 1fr) 288px; }
+}
+@media (max-width: 380px) {
+  .barra .titolo h1 { font-size: .9rem; }
+  .trasporto .bottone { font-size: .8rem; }
+  .sotto .bottone { font-size: .92rem; padding-inline: .3em; }
+  .basso.pianifica :is([data-comando="passo"], [data-comando="intero"]) { flex-basis: 68px; }
+}
+/* Coricato: il programma a sinistra per tutta l'altezza, mappa e comandi a destra. */
+@media (min-width: 481px) and (max-height: 500px) {
+  .gioco, .gioco[data-fase="esito"] { --sopra-carte: 0px; padding: 8px max(10px, var(--dx)) max(8px, var(--giu)) max(10px, var(--sx)); gap: 6px 10px; grid-template: "plancia barra" auto "plancia mare" minmax(0, 1fr) / minmax(0, 45fr) minmax(0, 55fr); }
+  .plancia { align-self: stretch; }
+  .barra .radio { position: static; }
+  .barra .titolo h1 { font-size: .9rem; }
+  .tessera { min-height: 46px; padding-block: 3px 6px; line-height: .95; }
+  .tessera .icona { width: 1.25em; height: 1.25em; }
+  /* Gli obiettivi stanno sul mare davanti all'orizzonte: la griglia comincia sotto. */
+  .obiettivi { position: absolute; left: 0; right: 0; top: 0; }
+  .cima { top: 32px; height: calc(100% - 32px); }
+  .gioco:not(.intero) .palette:not(.pochi) .tessera .icona { display: none; }
+  .mare { grid-template-rows: minmax(0, 1fr) auto; gap: 6px; }
+  .racconto { min-height: 72px; }
+  .trasporto .bottone, .basso.pianifica :is([data-comando="passo"], [data-comando="intero"]), .bottone.salpa { min-height: 48px; }
+  .basso.pianifica :is([data-comando="passo"], [data-comando="intero"]) { flex-basis: 64px; font-size: .82rem; }
+  .bottone.salpa { font-size: 1.35rem; padding-inline: .3em; }
+  .sotto .bottone { min-height: 40px; }
+  /* Cinque tasti in poco posto: i primi due restano con il solo segno. */
+  .trasporto { grid-template-columns: 44px 44px repeat(3, minmax(0, 1fr)); }
+  .trasporto :is([data-comando="inizio"], [data-comando="indietro"]) span { display: none; }
+  .gioco[data-fase="esito"] { grid-template-columns: minmax(0, 64fr) minmax(0, 36fr); }
+  .gioco[data-fase="esito"] .titolo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .gioco[data-fase="esito"] .targa { flex: none; }
+  .gioco[data-fase="esito"] .barra { justify-content: flex-end; }
+  .gioco[data-fase="esito"] .basso { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .gioco[data-fase="esito"] .basso > :only-child { grid-column: 1 / -1; }
+  .gioco[data-fase="esito"] .basso .salpa { font-size: 1.15rem; }
+  /* Foglio a tutta altezza a sinistra; comandi, attrezzi e Salpa in colonna a destra, sullo stesso pannello. */
+  .gioco.intero { grid-template: "mare" auto "." minmax(0, 1fr) / minmax(0, 1fr) minmax(300px, 50%); }
+  .intero .mare { grid-area: 1 / 2; margin: 10px 10px 0 0; }
+  .intero .banco { z-index: 2; }
+  .intero .plancia { grid-area: 1 / 1 / -1 / -1; display: grid; grid-template: "alto ." auto "foglio ." minmax(0, 1fr) "foglio testa" auto "foglio basso" auto / minmax(0, 1fr) minmax(300px, 50%); }
+  .intero .alto { grid-area: alto; }
+  .intero .foglio { grid-area: foglio; }
+  .intero .intestazione { grid-area: testa; }
+  .intero .basso { grid-area: basso; }
+  .legenda, .angolo .messaggi { position: fixed; inset: 8px auto 8px max(8px, var(--sx)); z-index: 50; width: calc(45% - 8px); max-height: none; }
+
+  section.casa { grid-template: "insegna invito" auto "sottotitolo invito" 1fr / minmax(0, 1fr) minmax(300px, 390px); gap: 10px 24px; padding: 16px max(20px, var(--dx)) max(14px, var(--giu)) max(24px, var(--sx)); }
+  .insegna { font-size: clamp(3.600rem, 24vh, 5.500rem); }
+  .invito { grid-area: invito; align-self: center; width: 100%; gap: 10px; }
+  .scelte { gap: 11px; }
+  .scelte .salpa { min-height: 62px; font-size: 1.35rem; }
+  .barra.semplice { padding: 8px max(16px, var(--dx)) 8px max(16px, var(--sx)); }
+  .barra.semplice .targa { flex: none; padding-right: 22px; }
+  .scorri { padding: 12px max(24px, var(--dx)) 32px max(24px, var(--sx)); gap: 26px; }
+  .rotta { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .finestra { max-width: calc(100vw - 24px - var(--sx) - var(--dx)); }
+  .finestra > header { padding-block: 5px 6px; margin-bottom: 8px; }
+  .finestra > footer { padding-block: 7px 10px; }
+}
+@media (min-width: 481px) and (max-width: 700px) and (max-height: 500px) {
+  .gioco:not(.intero, [data-fase="esito"]) { grid-template-columns: minmax(0, 48fr) minmax(0, 52fr); }
+  .palette { gap: 6px 4px; }
+  .tessera.decisione { font-size: .74rem; }
+  .gioco .titolo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .gioco .targa { flex: none; }
+  .gioco .barra { justify-content: flex-end; }
+  .trasporto { grid-template-columns: 40px 40px repeat(3, minmax(0, 1fr)); gap: 4px; }
+  .trasporto .bottone { font-size: .8rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }

@@ -77,6 +77,8 @@ export class Gioco {
   private sporco = true;
   private ultimaVelocita: Velocita = 1;
   private problemaGenerale = '';
+  /** Sul telefono il programma può prendere tutto lo schermo: si ricorda a parte per la stesura e per la prova. */
+  private readonly intero = { stesura: false, prova: false };
 
   private readonly barra = h('header.barra');
   private readonly obiettivi = h('div.obiettivi');
@@ -135,6 +137,7 @@ export class Gioco {
     this.portoVisto = false;
     this.tornatoIndietro = false;
     this.problemaGenerale = '';
+    this.intero.stesura = this.intero.prova = false;
     this.pannello.problemi = [];
     this.pannello.colori = m.colori;
   }
@@ -269,6 +272,8 @@ export class Gioco {
     this.controllo.velocita = this.ultimaVelocita;
     this.vista = 0;
     this.fase = 'prova';
+    // Alla partenza si guarda la barca.
+    this.intero.prova = false;
     this.s.suono.traversata(true);
     this.mostraScena(true);
     this.tuttoNuovo();
@@ -326,6 +331,7 @@ export class Gioco {
     this.controllo = c;
     svuota(this.festa);
     this.fase = 'rivedi';
+    this.intero.prova = false;
     this.vista = indice;
     c.apriRevisione(indice, daFine);
     this.mostraScena(true);
@@ -368,6 +374,7 @@ export class Gioco {
 
   private tuttoNuovo(): void {
     this.radice.dataset.fase = this.fase;
+    this.radice.classList.toggle('intero', this.programmaIntero);
     this.disegnaBarra();
     this.disegnaCarte();
     this.disegnaObiettivi();
@@ -378,6 +385,20 @@ export class Gioco {
     this.disegnaCima();
     this.sporco = true;
     this.avanzaGuida();
+  }
+
+  private get programmaIntero(): boolean {
+    return this.fase === 'pianifica' ? this.intero.stesura : this.fase !== 'esito' && this.intero.prova;
+  }
+
+  /** Solo sul telefono, dove mappa e programma non stanno interi nella stessa schermata. */
+  private tastoIntero(): Node {
+    const si = this.programmaIntero;
+    return bottone(si ? 'Mappa' : 'Vedi tutto', () => {
+      this.intero[this.fase === 'pianifica' ? 'stesura' : 'prova'] = !si;
+      this.tuttoNuovo();
+      this.pannello.ritrova();
+    }, { icona: si ? 'carta' : 'intero', etichetta: si ? 'Torna alla mappa' : 'Vedi tutto il programma', classe: 'solo-telefono', dati: { comando: 'intero' } });
   }
 
   private disegnaCorsa(): void {
@@ -477,7 +498,7 @@ export class Gioco {
         type: 'button', disabled: !libera, 'aria-pressed': String(inCorso), dati: { carta: String(i) },
         'aria-label': `${m.nome}${esito ? (esito.tipo === 'arrivo' ? ', riuscita' : ', non riuscita') : ''}. ${this.fase === 'pianifica' ? 'Guarda in grande' : 'Rivedi'}`,
         onclick: () => this.scegliCarta(i),
-      }, svg(miniatura(m, { titolo: m.nome })), h('span', null, m.nome), segno);
+      }, svg(miniatura(m, { titolo: m.nome })), h('span.nome-carta', null, h('span', null, m.nome.replace(/\S+$/, '')), m.nome.split(' ').at(-1)!), segno);
     }));
   }
 
@@ -548,7 +569,9 @@ export class Gioco {
     if (this.fase === 'pianifica') {
       const n = this.missione.numero;
       this.pannello.disegnaPalette(this.missione.blocchi, this.missione.blocchi.filter((t) => n > 0 && SCOPERTA[t] === n));
-      rinnova(this.alto, this.controllo, this.riquadroGuida());
+      // Dove la targa non ha posto per il compito, lo dice il foglio ancora vuoto.
+      const compito = this.guida[this.passoGuida] || this.editor.programma.length ? null : h('p.compito.solo-telefono', null, this.missione.compito);
+      rinnova(this.alto, this.controllo, this.riquadroGuida(), compito);
     } else if (this.fase === 'esito') rinnova(this.alto, this.controllo, this.riquadroGuida(), this.risultato());
     else rinnova(this.alto, this.controllo, this.riquadroGuida());
   }
@@ -590,7 +613,7 @@ export class Gioco {
     svuota(this.intestazione,
       oltre ? h('p.avviso-limite', null, 'Per recuperare spazio cerca blocchi uguali in fila: un Ripeti con dentro il gruppo costa meno.') : null,
       h('div.costo', null,
-        h(`span.conta${oltre ? '.oltre' : ''}`, { 'aria-live': 'polite' }, limite !== undefined ? `${costo} di ${limite} blocchi` : plurale(costo, 'blocco', 'blocchi')),
+        h(`span.conta${oltre ? '.oltre' : ''}`, { 'aria-live': 'polite' }, limite !== undefined ? [`${costo} di ${limite}`, h('span.parola', null, ' blocchi')] : plurale(costo, 'blocco', 'blocchi')),
         h(`span.traguardo${costo > 0 && costo <= soglia ? '.dentro' : ''}`, { title: 'Soglia per il riconoscimento Navigatore' }, icona('stella'), `max ${soglia}`)),
       this.fase === 'pianifica' ? h('div.attrezzi', { role: 'toolbar', 'aria-label': 'Modifica il programma' },
         bottone(null, () => void e.annulla(), { icona: 'annulla', etichetta: 'Annulla', disattivo: !e.puoAnnullare }),
@@ -619,6 +642,7 @@ export class Gioco {
         this.conclusa ? bottone('Rivedi l’ultima prova', () => this.rivedi(this.vista, this.conclusa!.tracce[this.vista]!.esito.tipo !== 'arrivo'), { icona: 'occhio', classe: 'piatto' }) : null,
         h('div.riga', null,
           bottone('Un passo', () => this.salpa(true), { icona: 'passo', dati: { comando: 'passo' } }),
+          this.tastoIntero(),
           bottone('Salpa', () => this.salpa(false), { icona: 'parti', classe: 'salpa', dati: { comando: 'salpa' } })),
       ];
     }
@@ -640,7 +664,8 @@ export class Gioco {
         bottone('Inizio', () => { c.dallInizio(); }, { icona: 'inizio', etichetta: 'Dall’inizio', disattivo: !c.puoIndietro, dati: { comando: 'inizio' } }),
         bottone('Indietro', () => { this.tornatoIndietro = true; c.indietro(); }, { icona: 'indietro', etichetta: 'Passo indietro', disattivo: !c.puoIndietro, dati: { comando: 'indietro' } }),
         bottone(inMoto ? 'Pausa' : revisione ? 'Riproduci' : 'Riprendi', () => (c.inMoto ? c.pausa() : c.riprendi()), { icona: inMoto ? 'pausa' : 'parti', classe: 'primario', disattivo: !inMoto && revisione && c.aFineTraccia, dati: { comando: 'marcia' } }),
-        bottone('Un passo', () => c.passo(), { icona: 'passo', disattivo: !c.puoPasso, dati: { comando: 'passo' } })),
+        bottone('Un passo', () => c.passo(), { icona: 'passo', disattivo: !c.puoPasso, dati: { comando: 'passo' } }),
+        this.tastoIntero()),
       h('div.riga.sotto', null,
         h('div.velocita', { role: 'group', 'aria-label': 'Velocità' }, ([1, 2, 4] as const).map((v) => bottone(`${v}×`, () => { this.ultimaVelocita = v; c.impostaVelocita(v); }, { premuto: c.velocita === v, etichetta: `Velocità ${v} per`, dati: { comando: `v${v}` } }))),
         this.fase === 'prova' ? bottone('Interrompi', () => this.pianifica(), { icona: 'ferma', dati: { comando: 'interrompi' } })
