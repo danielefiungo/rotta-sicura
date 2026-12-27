@@ -1,0 +1,45 @@
+# Ricostruisce il gioco e lo pubblica su GitHub Pages.
+name: Pubblica il gioco
+
+on:
+  push:
+    branches: [main] # a ogni modifica di main
+  workflow_dispatch: # oppure a mano, dalla scheda Actions
+
+# Legge il codice e pubblica il sito. Non può modificare il repository.
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Una pubblicazione alla volta: quella già partita finisce sempre.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  costruisci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run build # tipi, build e controllo di dist/
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  pubblica:
+    needs: costruisci # se la build fallisce, online resta la versione precedente
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.sito.outputs.page_url }}
+    steps:
+      - id: sito
+        uses: actions/deploy-pages@v5

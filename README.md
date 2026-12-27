@@ -95,11 +95,13 @@ Lo schema ha un numero di versione (`VERSIONE` in `src/dati/salvataggio.ts`, ora
 
 `dist/` contiene tutto il necessario, con percorsi relativi: non serve indicare l’indirizzo durante la build.
 
-1. `npm run build`
-2. `npm run anteprima` e una partita di controllo
-3. Copia il contenuto di `dist/` nel ramo `gh-pages`, con un file vuoto `.nojekyll`
+A ogni modifica del ramo `main` GitHub ricostruisce il gioco e lo pubblica su <https://danielefiungo.github.io/rotta-sicura/>. I passaggi sono in `.github/workflows/pubblica.yml`; in Settings → Pages l’origine deve essere «GitHub Actions». Se la build fallisce, online resta la versione precedente.
 
-GitHub Pages serve il ramo `gh-pages`, cartella `/ (root)`: si imposta in Settings → Pages. L’indirizzo è <https://danielefiungo.github.io/rotta-sicura/>.
+GitHub controlla i tipi e il contenuto di `dist/`, ma non esegue i test. Prima di aggiornare `main`:
+
+1. `npm test`
+2. `npm run build` e `npm run test:browser`
+3. `npm run anteprima` e una partita di controllo
 
 Le cartelle `collaudo`, `test` ed `e2e` contengono i programmi che risolvono le missioni e non sono nel repository pubblico. Senza di esse `npm run dev`, `npm run build` e `npm run audio` funzionano; `npm test`, `npm run test:browser` e `npm run collaudo` no.
 
