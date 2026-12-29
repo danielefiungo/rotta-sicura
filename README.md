@@ -19,7 +19,7 @@ Serve Node 22.18 o successivo. Le prove nel browser usano Google Chrome installa
 | `npm run anteprima -- / 8080` | Serve `dist/` alla radice, sulla porta 8080 |
 | `npm run test:browser` | Gioca nella build con Chrome. Richiede una `npm run build` recente |
 | `npm run collaudo` | Ricalcola i costi delle soluzioni e riscrive `collaudo/SCHEDE.md` (circa 40 secondi) |
-| `npm run audio` | Rigenera musica ed effetti. Richiede `ffmpeg` con `libmp3lame`; i file sono già inclusi |
+| `npm run audio` | Rigenera musica ed effetti in circa 15 secondi. Richiede `ffmpeg` con `libmp3lame`; i file sono già inclusi. `npm run audio -- tema` rifà una voce sola: `tema`, `ritmo` o `effetti` |
 
 Per dividere le prove nel browser in gruppi paralleli assegna a ciascuno una porta: `PORTA=4181 npx playwright test e2e/dati.spec.ts`. `OPERAI` fissa quanti browser usa ogni gruppo. Su un computer con 10 core non superare 6 browser in tutto: con 15 la grafica 3D rallenta e alcune prove scadono senza che ci sia un difetto.
 
@@ -37,11 +37,15 @@ Per dividere le prove nel browser in gruppi paralleli assegna a ciascuno una por
 
 L’interprete calcola l’intera traccia prima della partenza. Scena, suoni e pannelli la leggono soltanto: per questo esecuzione normale, veloce e a passi danno sempre lo stesso risultato. L’esito non viene mostrato finché la barca non ci arriva.
 
+**Il foglio del programma.** Ogni blocco ha un numero, in ordine di lettura: lo stesso numero compare nel racconto e sopra la barca durante la prova. Le mosse uguali di fila si impilano da sole e i contenitori si possono chiudere, lasciando vedere le icone di ciò che hanno dentro. È solo un modo di guardare il programma: ogni blocco costa sempre uno, e pile e contenitori aperti non entrano nel salvataggio. Le forme sono in `src/ui/blocchi.ts`, il foglio in `src/ui/pannelloEditor.ts`, lo spostamento dei blocchi in `src/ui/trascinamento.ts`. Con il mouse si trascina subito; con il dito si tiene premuto un istante, così un gesto rapido fa scorrere il foglio. Le misure dei tasselli sono variabili di `.foglio` in `src/stile.css`, con valori più piccoli sul telefono accanto alla mappa.
+
 **Fuori dalla mappa.** Il limite non è disegnato: si riconosce solo dalla griglia. Nelle regole l’esito resta `bordo`; la scena lo mostra come l’agguato di un sommergibile di pattuglia.
 
 **Mare attorno alla mappa.** Vele, gabbiani, delfini, spiagge e case sono solo decorazione: stanno fuori dai passaggi e non cambiano le regole. Con l’opzione di sistema «riduci movimento» restano fermi. Colori e vegetazione di ogni arcipelago sono in `src/scena/temi.ts`.
 
-**Musica.** Musica originale da avventura di pirati, in 6/8 e re minore, di 68,6 secondi, su due livelli che partono insieme: `tema` si sente sempre, `ritmo` si aggiunge mentre la barca naviga. Tempo e durata stanno in `src/audio/suono.ts` e li legge anche il generatore: dopo averli cambiati va rilanciato `npm run audio`.
+**Musica.** Musica originale da avventura di pirati, in 6/8 e re minore, di 205,7 secondi, in tre movimenti: si salpa; la ciurma canta, balla e dà la caccia; la notte, la tempesta e il ritorno. È su due livelli che partono insieme: `tema` si sente sempre, `ritmo` si aggiunge mentre la barca naviga. Ogni livello è diviso in 9 file da 22,9 secondi: il gioco scarica e decodifica una parte alla volta e la attacca alla precedente. Decodificato per intero il brano occuperebbe circa 150 MB. Tempo, parti e durata stanno in `src/audio/suono.ts` e li legge anche il generatore: dopo averli cambiati va rilanciato `npm run audio`.
+
+**Consumi.** La scena va a 60 fotogrammi al secondo mentre la barca si muove e a 30 quando si muovono solo mare e gabbiani. La scena usa al massimo 1,5 pixel per ogni pixel di pagina: testi e pulsanti sono HTML e restano nitidi. I riflessi sull’acqua sono un’immagine piccola, rifatta circa 8 volte al secondo e ogni volta che la barca si sposta di un ottavo di casella. Le ombre si calcolano una volta per mappa e si rifanno solo quando si muove una chiusa, la bandiera del porto o una boa che fa posto alla barca; barca, gabbiani, vele, delfini e sommergibili al largo non ne fanno. Con «riduci movimento» si ridisegna solo quando cambia qualcosa. Sugli schermi molto grandi la nitidezza è limitata a circa 8 milioni di pixel. A suoni spenti o con la scheda nascosta anche l’audio si ferma.
 
 **Dispositivi lenti.** Se i fotogrammi rallentano a lungo, la scena abbassa prima la risoluzione e poi toglie i riflessi sull’acqua. Le regole e i tempi della prova non cambiano.
 

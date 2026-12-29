@@ -44,6 +44,18 @@ const RADENTE = 14 * GRADI;
 /** Oltre questo numero di isole la mappa è fatta di canali. */
 const CANALI = 24;
 
+/** Pixel della scena per ogni pixel di pagina, al massimo. Testi e pulsanti sono HTML e restano alla nitidezza dello schermo. */
+const NITIDEZZA = 1.5;
+/** Oltre questi pixel la nitidezza in più non si vede ma si paga: riguarda solo gli schermi molto grandi. */
+const PIXEL = 8e6;
+/**
+ * I riflessi sono piegati dalle onde: basta un'immagine piccola, rifatta ogni tanto (`scala` e `minimo` in pixel di pagina,
+ * `ogni` in millisecondi) e quando la barca si è mossa di `scarto` caselle: alle velocità alte il riflesso non resta indietro.
+ */
+const RIFLESSO = { scala: 0.4, minimo: 480, ogni: 120, scarto: 0.12 } as const;
+/** Fotogrammi completi dopo un cambiamento: bastano perché ogni transizione arrivi in fondo. */
+const RIFINITURA = 12;
+
 /** Il pontile sta sul lato della cella da cui non si arriva. */
 const MOLO_Z = -0.37;
 
@@ -108,16 +120,29 @@ export class Vista {
   /** Fotogrammi lenti consecutivi: se si accumulano la scena rinuncia a qualche finezza. */
   private lenti = 0;
   private qualita = 2;
+  /** Fotogrammi da disegnare per intero perché qualcosa è cambiato. A zero si muove solo il mare. */
+  private rifai = RIFINITURA;
+  /** Posizioni di chi fa ombra all'ultimo calcolo delle ombre. Null: vanno rifatte. */
+  private ombre: readonly number[] | null = null;
+  /** Quando sono stati ridisegnati i riflessi. */
+  private specchiato = -Infinity;
+  /** Posizione e direzione della barca nell'ultimo riflesso. */
+  private readonly riflessa = new THREE.Vector3();
 
   constructor(canvas: HTMLCanvasElement) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+    canvas.addEventListener('webglcontextrestored', () => {
+      this.rifai = RIFINITURA;
+      this.specchiato = -Infinity;
+      this.ombre = null;
+    });
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.toneMappingExposure = 1.04;
     this.scena.environment = creaCielo(this.renderer);
     this.scena.environmentIntensity = 0.62;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;
     this.sole.castShadow = true;
     this.sole.shadow.mapSize.set(2048, 2048);
     this.sole.shadow.radius = 3.2;
@@ -125,6 +150,7 @@ export class Vista {
     const cielo = new THREE.HemisphereLight('#eaf6ff', '#8cc4bd', 0.95);
     for (const luce of [cielo, this.sole]) luce.layers.enable(RIFLESSI);
     this.scena.add(cielo, this.sole, this.sole.target, this.mondo);
+    for (const o of [this.scafo, this.siluro, this.predone]) senzaOmbra(o);
   }
 
   /* --------------------------------------------------------- costruzione */
@@ -205,6 +231,7 @@ export class Vista {
     this.sole.shadow.camera.updateProjectionMatrix();
     this.moto = null;
     this.subito = true;
+    this.ombre = null;
     this.mostra({ stato: statoIniziale(m), scia: [m.partenza], evento: null, inPartenza: true });
     this.ridimensiona();
   }
@@ -350,7 +377,7 @@ export class Vista {
       const scia = new THREE.Mesh(BAFFI, SCHIUMA_PIANA);
       scia.position.set(0.1, 0.014, 0);
       scia.renderOrder = 2;
-      g.add(riflesso(corpo), creaPenombra(1.05, 0.36, 0.7), scia);
+      g.add(riflesso(senzaOmbra(corpo)), creaPenombra(1.05, 0.36, 0.7), scia);
       this.mondo.add(g);
       return g;
     });
@@ -519,12 +546,14 @@ export class Vista {
 
   griglia(visibile: boolean): void {
     this.grigliaVoluta = visibile ? 1 : 0;
+    this.rifai = RIFINITURA;
   }
 
   /** Mostra uno stato fermo della traccia. */
   mostra(q: Quadro): void {
     this.quadro = q;
     this.moto = null;
+    this.rifai = RIFINITURA;
     this.disegnaScia(q.scia);
     const e = q.evento?.esito;
     this.critica.visible = e !== undefined && !['arrivo', 'attacco', 'bordo'].includes(e.tipo);
@@ -541,11 +570,16 @@ export class Vista {
   /** Mostra l'evento in corso alla frazione `t`, da 0 a 1. */
   anima(evento: Evento, prima: Stato, t: number): void {
     this.moto = { evento, prima, t };
+    this.rifai = RIFINITURA;
     this.critica.visible = false;
   }
 
   /** Dopo un cambio brusco (inizio, salto, altra mappa) gli oggetti raggiungono subito il loro stato. */
-  senzaTransizioni(): void { this.subito = true; }
+  senzaTransizioni(): void {
+    this.subito = true;
+    this.specchiato = -Infinity;
+    this.rifai = RIFINITURA;
+  }
 
   private disegnaScia(celle: readonly Cella[]): void {
     this.scia.clear();
@@ -564,8 +598,11 @@ export class Vista {
 
   /* ---------------------------------------------------------- fotogramma */
 
-  disegna(adesso: number): void {
+  /** `intervallo`: millisecondi previsti fra un fotogramma e l'altro. */
+  disegna(adesso: number, intervallo: number): void {
     if (!this.mappa || !this.quadro) return;
+    // Con «riduci movimento» il mare è fermo: finché non cambia niente l'immagine resta quella.
+    if (this.calmo.matches && !this.rifai) return;
     const dt = Math.min(0.1, (adesso - this.ultimo) / 1000);
     this.ultimo = adesso;
     const tempo = this.calmo.matches ? 0 : adesso / 1000;
@@ -582,8 +619,23 @@ export class Vista {
     this.vita!.muovi(tempo);
     this.muoviBarca(tempo);
     this.subito = false;
-    this.sorveglia(adesso);
-    if (this.qualita > 0) this.specchio.disegna(this.renderer, this.scena, this.camera);
+    this.sorveglia(adesso, intervallo);
+    const { position: qui, rotation: giro } = this.barca;
+    // Mezza barca di raggio: un giro sposta la prua di mezza casella per radiante.
+    const scarto = Math.hypot(qui.x - this.riflessa.x, qui.z - this.riflessa.z) + Math.abs(giro.y - this.riflessa.y) / 2;
+    // L'ultimo fotogramma di un cambiamento rifà sempre i riflessi: con «riduci movimento» è quello che resta.
+    if (this.qualita > 0 && (adesso - this.specchiato >= RIFLESSO.ogni || scarto > RIFLESSO.scarto || this.rifai === 1)) {
+      this.specchiato = adesso;
+      this.riflessa.set(qui.x, giro.y, qui.z);
+      this.specchio.disegna(this.renderer, this.scena, this.camera);
+    }
+    if (this.rifai) this.rifai--;
+    // Le ombre si calcolano una volta e restano finché non si sposta qualcosa che le fa. Dopo lo specchio, che vede solo una parte della scena.
+    const pose = [this.porto.alzata, ...this.chiuse.map((c) => c.apertura), ...this.boe.map((b) => b.lato)];
+    if (!this.ombre || pose.some((p, i) => Math.abs(p - this.ombre![i]!) > 0.01)) {
+      this.ombre = pose;
+      this.renderer.shadowMap.needsUpdate = true;
+    }
     this.renderer.render(this.scena, this.camera);
   }
 
@@ -602,17 +654,16 @@ export class Vista {
 
   /** Se il dispositivo non regge, toglie prima i riflessi e poi un poco di nitidezza. Non torna indietro: niente sbalzi. */
   private prima = 0;
-  private sorveglia(adesso: number): void {
+  private sorveglia(adesso: number, intervallo: number): void {
     const d = adesso - this.prima;
     this.prima = adesso;
     // Oltre il quarto di secondo la pagina era ferma o nascosta: non dice niente sulla velocità.
     if (this.qualita === 0 || d > 250) return;
-    this.lenti = d > 26 ? this.lenti + 1 : Math.max(0, this.lenti - 0.5);
+    this.lenti = d > intervallo * 1.3 + 4 ? this.lenti + 1 : Math.max(0, this.lenti - 0.5);
     if (this.lenti < 45) return;
     this.lenti = 0;
     this.qualita--;
-    if (this.qualita === 1) this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.4));
-    else this.acqua!.material.uniforms.riflessi!.value = 0;
+    if (this.qualita === 0) this.acqua!.material.uniforms.riflessi!.value = 0;
     this.ridimensiona();
   }
 
@@ -739,6 +790,13 @@ export class Vista {
     (this.ondaPoppa.material as THREE.MeshBasicMaterial).opacity = 0.35 + corsa * 0.5;
   }
 
+  /** Dove cade sul canvas, in pixel, il punto appena sopra la barca. */
+  sopraBarca(): { x: number; y: number } {
+    const p = this.barca.position.clone().setY(0.62).project(this.camera);
+    const { w, h } = this.riquadro!;
+    return { x: ((p.x + 1) / 2) * w, y: ((1 - p.y) / 2) * h };
+  }
+
   private vivo: THREE.Mesh | null = null;
   private tracciaViva(a: THREE.Vector3, b: THREE.Vector3): THREE.Mesh {
     if (this.vivo) this.scia.remove(this.vivo);
@@ -829,14 +887,23 @@ export class Vista {
     this.ridimensiona();
   }
 
+  private densita(w: number, h: number): number {
+    const massima = Math.min(devicePixelRatio, this.qualita === 2 ? NITIDEZZA : 1.2);
+    return Math.min(massima, Math.max(1.2, Math.sqrt(PIXEL / (w * h))));
+  }
+
   private ridimensiona(): void {
     const m = this.mappa;
     if (!m || !this.riquadro) return;
     const { w, h, libero } = this.riquadro;
     if (!w || !h || !libero.w || !libero.h) return;
+    this.rifai = RIFINITURA;
+    const densita = this.densita(w, h);
+    this.renderer.setPixelRatio(densita);
     this.renderer.setSize(w, h, false);
-    const densita = this.renderer.getPixelRatio();
-    this.specchio.misura((w * densita) / 2, (h * densita) / 2);
+    const scala = Math.max(RIFLESSO.scala, RIFLESSO.minimo / Math.max(w, h));
+    this.specchio.misura(w * scala, h * scala);
+    this.specchiato = -Infinity;
 
     // Prospettiva da teleobiettivo: profondità evidente, ma le caselle lontane restano grandi.
     const focale = this.cartolina ? 1.05 * Math.max(libero.w, libero.h) : 2 * Math.max(libero.w, libero.h);
@@ -899,6 +966,12 @@ export class Vista {
 /** Fa specchiare un oggetto nel mare. */
 function riflesso<T extends THREE.Object3D>(o: T): T {
   o.traverse((x) => { if (!(x instanceof THREE.Sprite)) x.layers.enable(RIFLESSI); });
+  return o;
+}
+
+/** Per ciò che si muove di continuo: la sua ombra obbligherebbe a ricalcolare quelle di tutta la mappa. */
+function senzaOmbra<T extends THREE.Object3D>(o: T): T {
+  o.traverse((x) => { x.castShadow = false; });
   return o;
 }
 

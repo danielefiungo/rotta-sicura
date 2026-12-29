@@ -60,16 +60,18 @@ export function contiene(p: Programma, contenitore: string, id: string | null): 
   return b !== null && [...visita([b])].some((x) => x.id === id);
 }
 
-/** Sposta un blocco. Rifiuta di mettere un contenitore dentro se stesso. */
-export function sposta(p: Programma, id: string, punto: Punto): Programma {
-  const da = posizioneDi(p, id);
-  const b = trovaBlocco(p, id);
-  if (!da || !b || contiene(p, id, punto.genitore)) return p;
+/** Sposta insieme blocchi vicini della stessa lista. Rifiuta di mettere un contenitore dentro se stesso. */
+export function spostaFila(p: Programma, ids: readonly string[], punto: Punto): Programma {
+  const da = ids.length ? posizioneDi(p, ids[0]!) : null;
+  const blocchi = ids.map((id) => trovaBlocco(p, id)).filter((b) => b !== null);
+  if (!da || blocchi.length !== ids.length || ids.some((id) => contiene(p, id, punto.genitore))) return p;
   const stessaLista = da.genitore === punto.genitore && da.ramo === punto.ramo;
-  const indice = stessaLista && da.indice < punto.indice ? punto.indice - 1 : punto.indice;
-  if (stessaLista && indice === da.indice) return p;
-  return inserisci(rimuovi(p, id), { ...punto, indice }, b);
+  if (stessaLista && punto.indice >= da.indice && punto.indice <= da.indice + ids.length) return p;
+  const indice = stessaLista && da.indice < punto.indice ? punto.indice - ids.length : punto.indice;
+  return conLista(ids.reduce(rimuovi, p), punto.genitore, punto.ramo, (l) => [...l.slice(0, indice), ...blocchi, ...l.slice(indice)]);
 }
+
+export const sposta = (p: Programma, id: string, punto: Punto): Programma => spostaFila(p, [id], punto);
 
 /**
  * Punto raggiunto muovendo un blocco di un posto su o giù, come se ogni bordo di contenitore
@@ -182,6 +184,15 @@ export class Editor {
     if (programma === this.programma) return false;
     const q = posizioneDi(programma, id)!;
     return this.modifica({ programma, punto: { ...q, indice: q.indice + 1 }, selezionato: id });
+  }
+
+  /** Sposta una pila intera. Resta senza selezione, così la pila non si apre. */
+  spostaFila(ids: readonly string[], punto: Punto): boolean {
+    if (ids.length === 1) return this.sposta(ids[0]!, punto);
+    const programma = spostaFila(this.programma, ids, punto);
+    if (programma === this.programma) return false;
+    const q = posizioneDi(programma, ids.at(-1)!)!;
+    return this.modifica({ programma, punto: { ...q, indice: q.indice + 1 }, selezionato: null });
   }
 
   puoMuovere(id: string, verso: 'su' | 'giu'): boolean { return vicino(this.programma, id, verso) !== null; }

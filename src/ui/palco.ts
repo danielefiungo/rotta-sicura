@@ -17,6 +17,9 @@ import { descriviMappa, miniatura } from './miniatura.ts';
 export class Palco {
   readonly elemento = h('div.palco');
   private readonly tela = document.createElement('canvas');
+  /** Il numero del blocco in corso, sopra la barca. */
+  private readonly fumetto = h('span.fumetto', { 'aria-hidden': 'true', hidden: true });
+  private scarto = { x: 0, y: 0 };
   private vista: Vista | null = null;
   private piatta: HTMLElement | null = null;
   private mappa: Mappa | null = null;
@@ -27,7 +30,7 @@ export class Palco {
     this.tela.tabIndex = -1;
     try {
       this.vista = new Vista(this.tela);
-      this.elemento.append(this.tela);
+      this.elemento.append(this.tela, this.fumetto);
     } catch {
       this.piatta = h('div.piatta');
       this.elemento.append(this.piatta);
@@ -43,6 +46,7 @@ export class Palco {
     const mare = (this.elemento.closest('[data-mare]') ?? this.elemento).getBoundingClientRect();
     if (!qui.width || !qui.height) return;
     Object.assign(this.tela.style, { left: `${mare.left - qui.left}px`, top: `${mare.top - qui.top}px`, width: `${mare.width}px`, height: `${mare.height}px` });
+    this.scarto = { x: mare.left - qui.left, y: mare.top - qui.top };
     this.vista.inquadra(mare.width, mare.height, { x: qui.left - mare.left, y: qui.top - mare.top, w: qui.width, h: qui.height });
   }
 
@@ -63,6 +67,7 @@ export class Palco {
     if (this.caricata !== PORTO.id) this.vista?.carica(PORTO, TEMA_PORTO, true);
     this.caricata = PORTO.id;
     this.mappa = PORTO;
+    this.segna(null);
     this.mostra({ stato: { ...statoIniziale(PORTO), portoAperto: true }, scia: [PORTO.partenza], evento: null, inPartenza: false }, true);
     this.tela.setAttribute('aria-label', 'Un porticciolo con il faro, la spiaggia e la barca in rada.');
   }
@@ -85,5 +90,22 @@ export class Palco {
     if (this.piatta) this.piatta.innerHTML = miniatura(this.mappa!, { stato: s, scia });
   }
 
-  disegna(ms: number): void { this.vista?.disegna(ms); }
+  /** Scrive sopra la barca il numero del blocco che sta eseguendo, lo stesso che si legge sul programma. */
+  segna(numero: number | null, errore = false): void {
+    this.fumetto.hidden = numero === null;
+    this.fumetto.classList.toggle('errore', errore);
+    if (numero !== null) this.fumetto.textContent = String(numero);
+    this.appoggia();
+  }
+
+  private appoggia(): void {
+    if (this.fumetto.hidden || !this.vista) return;
+    const { x, y } = this.vista.sopraBarca();
+    this.fumetto.style.transform = `translate(${x + this.scarto.x}px, ${y + this.scarto.y}px) translate(-50%, -100%)`;
+  }
+
+  disegna(ms: number, intervallo: number): void {
+    this.vista?.disegna(ms, intervallo);
+    this.appoggia();
+  }
 }

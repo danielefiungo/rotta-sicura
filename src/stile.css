@@ -201,6 +201,7 @@ button, input { font: inherit; color: inherit; }
 .racconto ul { display: flex; flex-wrap: wrap; gap: 6px; }
 .racconto li, .racconto .dove { background: var(--carta); border-radius: 9px; padding: 2px 11px; font-size: 1rem; }
 .racconto .dove { background: #ffeeb0; }
+.racconto .mossa { color: var(--arancio-scuro); }
 .racconto .passo { margin-left: auto; color: var(--inchiostro-tenue); font-size: 1rem; }
 
 /* --------------------------------------------------------------- plancia */
@@ -219,12 +220,12 @@ button, input { font: inherit; color: inherit; }
 .tessera .icona { width: 1.55em; height: 1.55em; stroke-width: 3; }
 .tessera:not(.decisione) { filter: drop-shadow(0 4px 0 var(--ombra)) drop-shadow(0 7px 7px rgb(0 40 62 / .32)); }
 .tessera em { position: absolute; right: -6px; top: -13px; font-style: normal; font-size: .82rem; line-height: 1; background: var(--giallo); color: var(--inchiostro); padding: 3px 8px; border-radius: 8px; text-shadow: none; box-shadow: 0 2px 4px rgb(0 0 0 / .25); }
-.movimento { --alta: #3f9bfb; --tinta: #1a72e0; --bassa: #1767cd; --ombra: #0d4797; --testo: #fff; }
-.svolta { --alta: #9a5fe0; --tinta: #7439c2; --bassa: #6730b0; --ombra: #431c7c; --testo: #fff; }
-.ciclo { --alta: #ffa12b; --tinta: #e47300; --bassa: #da6900; --ombra: #994600; --testo: #fff; }
-.decisione { --alta: #1fb09b; --tinta: #0a8272; --bassa: #087466; --ombra: #044a41; --testo: #fff; }
+.movimento { --velo: #d3e6fc; --alta: #3f9bfb; --tinta: #1a72e0; --bassa: #1767cd; --ombra: #0d4797; --testo: #fff; }
+.svolta { --velo: #e8dcf6; --alta: #9a5fe0; --tinta: #7439c2; --bassa: #6730b0; --ombra: #431c7c; --testo: #fff; }
+.ciclo { --velo: #ffe0ba; --alta: #ffa12b; --tinta: #e47300; --bassa: #da6900; --ombra: #994600; --testo: #fff; }
+.decisione { --velo: #cdeee6; --alta: #1fb09b; --tinta: #0a8272; --bassa: #087466; --ombra: #044a41; --testo: #fff; }
 /* Blocchi di plastica lucida: luce sopra, spessore sotto. */
-.tessera, .testa { background: linear-gradient(var(--alta), var(--tinta) 45%, var(--bassa)); color: var(--testo); box-shadow: inset 0 2px 0 rgb(255 255 255 / .42), inset 0 -3px 0 var(--ombra); text-shadow: 0 1px 2px var(--ombra); }
+.tessera, .testa, .tassello, .chiuso, .altrimenti { background: linear-gradient(var(--alta), var(--tinta) 45%, var(--bassa)); color: var(--testo); box-shadow: inset 0 2px 0 rgb(255 255 255 / .42), inset 0 -3px 0 var(--ombra); text-shadow: 0 1px 2px var(--ombra); }
 /* Quattro sagome: rettangolo, angoli tondi, capsula per i cicli, punta a freccia per le decisioni. */
 .tessera.movimento { border-radius: 13px; }
 .tessera.svolta { border-radius: 13px 27px 27px 13px; }
@@ -243,77 +244,158 @@ button, input { font: inherit; color: inherit; }
 .traguardo.dentro { color: #7a5200; font-weight: 700; }
 .traguardo.dentro .icona { fill: var(--giallo); }
 .avviso-limite { grid-column: 1 / -1; font-size: .95rem; background: #fde8e5; border-radius: 10px; padding: 6px 12px; }
+/* Il blocco scelto o quello in corso; senza, dove andrà il prossimo. C'è sempre: scegliendo un blocco il foglio non si muove. */
+.dettaglio { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 52px; margin: -4px -16px 2px; padding: 3px 14px 3px 18px; background: #e6eff3; }
+.dettaglio p { min-width: 0; line-height: 1.2; }
+.dettaglio strong { display: block; font: 700 1.1rem/1.15 var(--titoli); }
+.dettaglio p span { font-size: .92rem; color: var(--inchiostro-tenue); }
+.dettaglio .attrezzi .bottone:hover:not(:disabled) { background: #fff; }
+.tasti { flex: none; }
+.gioco[data-fase="esito"] .dettaglio { display: none; }
 .attrezzi { display: flex; gap: 2px; }
 .attrezzi .bottone { background: none; box-shadow: none; min-width: 42px; padding: 0; border-radius: 12px; }
 .attrezzi .bottone.piatto { padding-inline: .5em; }
 .attrezzi .bottone:hover:not(:disabled) { background: var(--carta); }
 .attrezzi .icona { width: 1.5em; height: 1.5em; }
 
-.foglio {
-  --fondo: #fbfdfd; container: foglio / inline-size; flex: 0 4 auto; min-height: 76px; overflow: auto; overscroll-behavior: contain; padding: 10px 14px 10px; scrollbar-width: thin;
-  mask: linear-gradient(#0000, #000 12px calc(100% - 12px), #0000);
+/* Il programma scorre da sinistra a destra e va a capo, come una frase. Le misure cambiano dove c'è poco posto: vedi il telefono. */
+.foglio, .fermo {
+  --lato: 62px; --segno: 22px; --aria: 6px; --parola: block; --esteso: inline; --verso: row; --intero: 100%; --alto-chiuso: 46px; --figura: 27px; --piu: 38px; --giro: "Giro "; --pila: 2px; --lato-capo: center; --fondo: grid; --coda: 1 0 100%; --alto-coda: 32px;
 }
-.lista { display: flex; flex-direction: column; align-items: flex-start; }
-.blocco { position: relative; max-width: 100%; }
-.testa { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 3px 8px 6px 13px; font: 800 1.16rem/1 var(--titoli); text-transform: uppercase; cursor: grab; position: relative; }
-.blocco.movimento > .testa { border-radius: 10px; }
-.blocco.svolta > .testa { border-radius: 10px 23px 23px 10px; padding-right: 14px; }
-/* Incastro: il dente di ogni blocco entra nell'incavo di quello sotto. */
-.blocco::before, .blocco::after, .ramo::before { content: ""; position: absolute; left: 20px; width: 34px; height: 9px; z-index: 2; clip-path: path("M0 0H34C30 0 30 9 25 9H9C4 9 4 0 0 0Z"); pointer-events: none; }
-.blocco::before { top: 0; z-index: 1; background: var(--fondo); }
-.blocco::after { top: calc(100% - 1px); height: 10px; background: linear-gradient(var(--ombra) 1px, var(--bassa) 1px 7px, var(--ombra)); }
-.ramo::before { top: -1px; left: 18px; height: 10px; background: linear-gradient(var(--ombra) 1px, var(--bassa) 1px 7px, var(--ombra)); }
-.ciclo.contenitore > .testa { border-radius: 18px 18px 10px 0; }
-.decisione.contenitore > .testa { border-radius: 10px 0 0 0; padding-right: 24px; clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 0 100%); }
-.contenitore { min-width: 236px; }
-.contenitore > .testa { width: fit-content; min-width: 236px; }
-.ramo { position: relative; border-left: 16px solid var(--tinta); padding: 2px 0 6px 2px; min-width: 200px; }
-.ramo > .lista > .blocco:first-of-type::before { display: none; }
-.altrimenti { position: relative; background: linear-gradient(var(--alta), var(--tinta) 60%); color: var(--testo); text-shadow: 0 1px 2px var(--ombra); font: 800 1.1rem/1.1 var(--titoli); text-transform: uppercase; padding: 5px 14px 6px; width: fit-content; min-width: 150px; border-radius: 0 10px 10px 0; box-shadow: inset 0 -3px 0 var(--ombra); }
-.piede { height: 16px; width: 72%; min-width: 150px; background: linear-gradient(var(--tinta), var(--bassa)); border-radius: 0 9px 9px 12px; box-shadow: inset 0 -3px 0 var(--ombra); }
-.testa .nome { white-space: normal; }
-.contenitore > .testa .nome { white-space: nowrap; }
-.maniglia { flex: none; align-self: stretch; width: 34px; margin: 3px -4px 3px auto; touch-action: none; border-radius: 5px; background: radial-gradient(circle, currentColor 1.800px, transparent 2.200px) center / 9px 9px; opacity: .55; }
+.foglio {
+  position: relative; flex: 0 4 auto; min-height: 76px; overflow: auto; overscroll-behavior: contain; padding: 14px 14px 12px; scrollbar-width: thin;
+  mask: linear-gradient(#0000, #000 10px calc(100% - 12px), #0000); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.lista { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--aria); min-width: 0; }
+.posto { position: relative; min-width: 0; max-width: 100%; }
+.posto.steso { flex: 1 0 100%; }
+.posto.serrato { flex: 0 0 var(--intero); }
+.ordine { font: 700 .76rem/1 var(--titoli); font-variant-numeric: tabular-nums; }
+.freccia { width: 15px; height: 15px; stroke-width: 4; }
+
+/* Una mossa. */
+.tassello { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; min-width: var(--lato); min-height: var(--lato); padding: 18px 7px 9px; border-radius: 11px; cursor: pointer; }
+.tassello.svolta { border-radius: 11px 20px 20px 11px; }
+.tassello > .ordine { position: absolute; left: 7px; top: 5px; }
+.tassello > .freccia { position: absolute; right: 4px; top: 4px; }
+.segni { display: flex; flex-wrap: wrap; justify-content: center; gap: 1px; }
+.tassello .icona { width: var(--segno); height: var(--segno); stroke-width: 3; }
+.tassello > .freccia.icona { width: 14px; height: 14px; stroke-width: 4; }
+.parola-mossa { display: var(--parola); font: 800 .82rem/1 var(--titoli); text-transform: uppercase; white-space: nowrap; }
+/* Mosse uguali di fila: i bordi delle tessere sotto spuntano, ma ogni icona è un blocco. */
+.pila:not(.aperta) { margin-bottom: calc(var(--pila) * 4); box-shadow: inset 0 2px 0 rgb(255 255 255 / .42), inset 0 -3px 0 var(--ombra), 0 var(--pila) 0 #fff, 0 calc(var(--pila) * 2) 0 var(--bassa), 0 calc(var(--pila) * 3) 0 #fff, 0 calc(var(--pila) * 4) 0 var(--bassa); }
+.pila:not(.aperta):has(.figurina:nth-child(2):last-child) { min-width: max(var(--lato), 65px); }
+.pila .figurina { display: grid; }
+.pila.aperta { display: flex; flex-wrap: wrap; gap: var(--aria); padding: 3px; border-radius: 14px; background: var(--velo); box-shadow: inset 0 0 0 2px var(--tinta); }
+.chiudi { flex: none; display: grid; place-items: center; width: 44px; min-height: 40px; align-self: stretch; padding: 0; border: 0; border-radius: 10px; background: none; color: inherit; cursor: pointer; touch-action: manipulation; }
+.pila .chiudi { width: 40px; color: var(--tinta); }
+.foglio :focus-visible { outline: 3px solid var(--giallo); outline-offset: 1px; box-shadow: 0 0 0 7px var(--inchiostro); }
+.chiudi .icona { width: 20px; height: 20px; stroke-width: 3.500; }
+
+/* Un contenitore chiuso: una riga con le icone di ciò che ha dentro. */
+.chiuso { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 7px; min-height: var(--alto-chiuso); padding: 5px 30px 7px 10px; border-radius: 15px; cursor: pointer; }
+.chiuso.decisione { border-radius: 11px; }
+.chiuso > .freccia { position: absolute; right: 10px; top: calc(var(--alto-chiuso) / 2 - 9px); }
+.capo { display: flex; flex-direction: var(--verso); align-items: var(--lato-capo); gap: 3px 9px; }
+.titolo-capo { display: flex; align-items: center; gap: 5px; font: 800 1.02rem/1 var(--titoli); text-transform: uppercase; white-space: nowrap; }
+.titolo-capo > .icona { width: 18px; height: 18px; stroke-width: 3; }
+.titolo-capo .dicitura { display: inline-flex; align-items: center; gap: 5px; }
+.titolo-capo .boa-icona { width: 22px; height: 22px; padding: 2px; border-radius: 50%; background: #fff; }
+.esteso { display: var(--esteso); }
+.striscia { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px; min-width: 0; padding: 2px; border-radius: 9px; background: #fff1dd; }
+.decisione > .striscia { background: #e3f6f1; }
+.figurina { display: inline-grid; place-items: center; min-width: var(--figura); height: var(--figura); border-radius: 7px; background: var(--tinta); color: #fff; }
+.pila .figurina { min-width: 0; height: auto; background: none; border-radius: 6px; }
+.striscia .figurina.svolta { border-radius: 7px 11px 11px 7px; }
+.striscia .icona { width: 17px; height: 17px; stroke-width: 3.200; }
+.annidata { display: inline-flex; align-items: center; gap: 2px; height: auto; min-height: var(--figura); max-width: 100%; padding: 0 2px 0 4px; }
+.annidata > .dicitura { display: inline-flex; align-items: center; font: 800 .86rem/1 var(--titoli); text-shadow: 0 1px 2px var(--ombra); }
+.annidata .boa-icona { width: 18px; height: 18px; padding: 1px; border-radius: 50%; background: #fff; }
+.annidata > .striscia { padding: 1px; border-radius: 7px; }
+.annidata .figurina { min-width: calc(var(--figura) - 3px); height: calc(var(--figura) - 3px); }
+.annidata .annidata { height: auto; }
+.oppure { font: 800 .8rem/1 var(--titoli); text-transform: uppercase; }
+.niente { padding: 2px 8px 3px; font-size: .85rem; line-height: 1.2; color: var(--inchiostro-tenue); text-shadow: none; }
+
+/* Un contenitore aperto. */
+.contenitore { border-radius: 15px; background: var(--velo); box-shadow: inset 0 0 0 3px var(--tinta); }
+.testa { position: relative; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 0 2px 11px; border-radius: 15px 15px 0 0; font: 800 1.08rem/1 var(--titoli); text-transform: uppercase; white-space: nowrap; cursor: pointer; }
+.testa > .icona { width: 20px; height: 20px; stroke-width: 3; }
+.testa > .dicitura { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.testa > .chiudi { margin: -1px 0 -2px auto; }
+.ramo { padding: 8px 8px 10px; }
+.altrimenti { padding: 6px 14px 7px; font: 800 1rem/1 var(--titoli); text-transform: uppercase; }
 .contatore { display: inline-flex; align-items: center; background: #fff; color: var(--inchiostro); border-radius: 10px; text-shadow: none; box-shadow: inset 0 2px 3px rgb(23 50 74 / .2); }
-.passo-volte { width: 40px; height: 38px; display: grid; place-items: center; border: 0; background: none; cursor: pointer; border-radius: 50%; touch-action: manipulation; }
+.passo-volte { width: 40px; height: 36px; display: grid; place-items: center; border: 0; background: none; cursor: pointer; border-radius: 50%; touch-action: manipulation; }
 .passo-volte:disabled { opacity: .3; }
-.volte { min-width: 1.200em; text-align: center; font-weight: 700; font-size: 1.3rem; line-height: 1; }
-.fermo .volte, .bloccato .volte { background: #fff; color: var(--inchiostro); text-shadow: none; border-radius: 8px; padding: 4px 9px; }
-.colore { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 10px 0 6px; border: 0; border-radius: 10px; background: #fff; color: var(--inchiostro); text-shadow: none; font-weight: 700; text-transform: inherit; }
+.dicitura > .volte { min-width: 0; }
+.volte { min-width: 1.200em; text-align: center; font-weight: 700; font-size: 1.25rem; line-height: 1; }
+.colore { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 10px 0 6px; border: 0; border-radius: 10px; background: #fff; color: var(--inchiostro); text-shadow: none; font-weight: 700; text-transform: inherit; }
 button.colore { cursor: pointer; }
 .colore .boa-icona { width: 24px; height: 24px; }
 .colore .cambia { width: 16px; opacity: .6; }
+/* Molto annidato: restano i numeri e i segni, se ne vanno le parole che si capiscono da sole. */
+.posto.steso { container: contenitore / inline-size; }
+@container contenitore (max-width: 350px) { .testa, .testa > .dicitura { gap: 5px; } .passo-volte { width: 36px; } }
+@container contenitore (max-width: 326px) { .testa .coda { display: none; } }
+@container contenitore (max-width: 240px) { .testa > .icona { display: none; } .testa > .chiudi { width: 36px; } .colore > span { display: none; } }
 
-.fessura { position: relative; min-height: 5px; width: 100%; border-radius: 6px; cursor: pointer; }
-.fessura::before { content: ""; position: absolute; inset: -5px 0; }
-@media (hover: hover) { .fessura:not(.scelta):not(.vuota):hover { background: #f26a1b55; } }
-.fessura.scelta, .fessura.vuota { min-height: 38px; margin: 11px 0 5px; display: flex; align-items: center; padding: 0 12px; border: 2px dashed var(--inchiostro-tenue); color: var(--inchiostro-tenue); font-size: .92rem; background: #ffffffa6; border-radius: 10px; }
-.fessura.scelta { border-color: var(--arancio); color: var(--arancio-scuro); font-weight: 700; background: #fff4e8; }
-.fessura span { display: inline-flex; align-items: center; gap: 6px; }
-.fessura.problema { border-color: var(--rosso); color: var(--rosso); }
-/* Il bersaglio si illumina senza cambiare misura: i blocchi non si spostano sotto il dito. */
-.fessura.bersaglio::after { content: ""; position: absolute; inset: -4px 0; z-index: 3; border-radius: 6px; background: var(--arancio); box-shadow: 0 0 0 3px #fff4e8; }
-.fessura.bersaglio:is(.scelta, .vuota)::after { inset: -2px; opacity: .55; }
-/* Pannello stretto: tutto resta intero, stringendo gli spazi e non le parole. */
-@container foglio (max-width: 350px) {
-  .testa { gap: 6px; padding-left: 10px; }
-  .decisione.contenitore > .testa { padding-right: 18px; }
-  .maniglia { width: 28px; }
-  .passo-volte { width: 36px; }
-}
-.bloccato .fessura { min-height: 3px; cursor: default; pointer-events: none; }
-.bloccato .testa { cursor: default; }
-.bloccato .fessura.scelta, .bloccato .fessura.vuota { display: none; }
-.selezionato > .testa { outline: 3px solid var(--arancio); outline-offset: 2px; }
-.decisione.selezionato > .testa, .decisione.attivo > .testa, .decisione.responsabile > .testa, .decisione.problema > .testa { clip-path: none; border-radius: 10px; }
-.attivo > .testa { outline: 4px solid var(--inchiostro); outline-offset: 2px; filter: brightness(1.12); }
-.responsabile > .testa { outline: 4px solid var(--rosso); outline-offset: 2px; }
-.problema > .testa { outline: 3px dashed var(--rosso); outline-offset: 2px; }
-.avviso-blocco { font-size: .92rem; color: #7d1710; background: #fde8e5; border-radius: 6px; padding: 3px 10px; margin: 8px 0 4px; }
+/* Dove andrà il prossimo blocco. Fra due blocchi lo spazio è stretto, ma si tocca anche un po' ai lati. */
+.fessura { cursor: pointer; }
+.fessura:not(.fondo) { position: absolute; z-index: 2; left: calc(var(--aria) * -1); top: 0; bottom: 0; width: var(--aria); }
+.steso > .fessura:not(.fondo) { bottom: auto; height: 44px; }
+.fessura:not(.fondo)::before { content: ""; position: absolute; inset: 0 -4px; }
+.fessura:not(.fondo)::after, .scelto::after { content: ""; position: absolute; inset: 1px auto 1px 50%; width: 4px; translate: -50% 0; border-radius: 2px; background: var(--arancio); opacity: 0; }
+.fessura.segnata::after { opacity: 1; }
+@media (hover: hover) { .fessura:not(.fondo, .segnata):hover::after { opacity: .45; } }
+.scelto::after { inset: -1px auto -1px calc(100% + 4px); z-index: 2; translate: 0; opacity: 1; pointer-events: none; }
+.steso.scelto::after { inset: auto 0 -8px; width: auto; height: 4px; }
+.fondo { display: grid; place-items: center; width: var(--piu); min-height: var(--lato); border: 2px dashed #7a93a1; border-radius: 11px; color: var(--inchiostro-tenue); }
+.fondo .icona { width: 18px; height: 18px; stroke-width: 3; }
+/* Dopo un contenitore a tutta larghezza anche il più prende la riga, ma bassa. */
+.steso + .fondo { flex: 1 0 100%; min-height: 32px; }
+.serrato + .fondo { flex: var(--coda); min-height: var(--alto-coda); }
+.ciclo > .ramo > .lista > .fondo { border-color: #ad6a1f; color: #7a4100; }
+.decisione > .ramo > .lista > .fondo { border-color: #35877a; color: #0a5a50; }
+/* Accanto alla mappa il più in fondo compare solo quando serve a tornarci. */
+.foglio:not(:has(.scelto)) > .radice > .fondo.scelta:not(.vuota) { display: var(--fondo); }
+.fondo.scelta { border-color: var(--arancio) !important; color: var(--arancio-scuro) !important; background: #fff4e8; }
+.fondo.vuota { display: flex; align-items: center; gap: 6px; width: auto; flex: 1; min-height: 44px; padding: 0 12px; font-size: .95rem; }
+.fondo.vuota.scelta { font-weight: 700; }
+.fondo.problema { border-color: var(--rosso) !important; color: var(--rosso) !important; }
+.fondo.bersaglio { border-style: solid; background: #ffd9b8; }
+.segnaposto { position: absolute; z-index: 5; border-radius: 3px; background: var(--arancio); box-shadow: 0 0 0 2px #fff4e8; pointer-events: none; }
+
+/* Blocco scelto, in corso, responsabile. */
+.selezionato { outline: 3px solid var(--inchiostro); outline-offset: 1px; }
+.attivo { outline: 4px solid var(--inchiostro); outline-offset: 1px; }
+.tassello.attivo, .contenitore.attivo > .testa, .chiuso.attivo { filter: brightness(1.12); }
+.in-corso { outline: 4px solid var(--inchiostro); outline-offset: 1px; }
+.in-corso:has(.responsabile), .responsabile { outline: 4px solid var(--rosso); outline-offset: 1px; }
+.figurina.attivo, .figurina.responsabile { outline-width: 3px; outline-offset: 0; }
+.pila .figurina.attivo, .pila .figurina.responsabile { outline: none; }
+.in-corso .figurina:not(.attivo, .responsabile, .annidata) { opacity: .42; }
+.problema:not(.fondo) { outline: 3px dashed var(--rosso); outline-offset: 2px; }
+/* Durante la prova la testata del ciclo dice a che giro si è. */
+.dicitura[data-giro] > * { display: none; }
+.dicitura[data-giro] { gap: 0; font-size: 0; }
+.dicitura[data-giro]::after { content: attr(data-giro); font-size: 1.08rem; }
+.capo .dicitura[data-giro]::after { content: var(--giro) attr(data-giro); font-size: 1.02rem; }
+.annidata > .dicitura[data-giro]::after { font-size: .86rem; }
+.avviso-blocco { flex-basis: 100%; font-size: .92rem; color: #7d1710; background: #fde8e5; border-radius: 6px; padding: 3px 10px; margin: 6px; text-shadow: none; }
+.sboccia { animation: sboccia .24s ease-out; transform-origin: 0 0; }
+@keyframes sboccia { from { transform: scale(.88); opacity: .3; } }
+
+.bloccato .tassello:not(.pila), .fermo .tassello, .fermo .testa, .bloccato .testa { cursor: default; }
+.foglio :is(.tassello, .chiuso, .testa, .fessura) { touch-action: manipulation; }
 .in-viaggio { opacity: .35; }
-.fantasma { position: fixed; left: 0; top: 0; z-index: 1000; pointer-events: none; opacity: .94; }
-.fantasma::before, .fantasma::after { display: none; }
-.fantasma .testa { border-radius: 10px; box-shadow: 0 8px 18px rgb(20 48 74 / .35); }
+.fantasma { position: fixed; left: 0; top: 0; z-index: 1000; pointer-events: none; opacity: .95; --lato: 62px; --segno: 22px; --aria: 6px; --parola: block; --esteso: inline; --verso: row; --alto-chiuso: 46px; --figura: 27px; --pila: 2px; --lato-capo: center; filter: drop-shadow(0 8px 10px rgb(20 48 74 / .4)); }
+.fantasma > .ordine { display: none; }
+
+/* Il numero del blocco in corso segue la barca. */
+.fumetto { position: absolute; left: 0; top: 0; z-index: 1; min-width: 40px; padding: 3px 9px 4px; border-radius: 15px; background: var(--inchiostro); color: #fff; font: 800 1.3rem/1 var(--titoli); text-align: center; box-shadow: 0 0 0 3px #fff, 0 5px 10px rgb(0 40 62 / .4); pointer-events: none; }
+.fumetto.errore { background: var(--rosso); }
+.fumetto[hidden] { display: none; }
 
 .basso { padding: 4px 14px 18px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px; }
 .riga { display: flex; gap: 9px; }
@@ -372,13 +454,12 @@ button.colore { cursor: pointer; }
 .spiegazione .premi { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px 16px; }
 .comune { background: #fff0bd; border-radius: var(--raggio); padding: 8px 14px; }
 .mini-barca { transition: transform .45s ease-in-out; }
-.fermo .testa { cursor: default; min-height: 38px; font-size: .95rem; }
-.fermo .blocco { margin-bottom: 3px; }
-.fermo .contenitore, .fermo .contenitore > .testa { min-width: 190px; }
-.novita, .soluzione { --fondo: var(--carta); }
+.fermo { --lato: 56px; --segno: 20px; }
+.fermo .testa { min-height: 38px; font-size: 1rem; }
+.fermo .testa .volte { padding: 3px 9px 4px; border-radius: 8px; background: #fff; color: var(--inchiostro); text-shadow: none; }
 .soluzioni { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; }
 .soluzione { display: grid; gap: 10px; align-content: start; background: var(--carta); border-radius: var(--raggio); padding: 14px; }
-.soluzione > .lista { max-height: 300px; overflow: auto; }
+.soluzione > .fermo { max-height: 300px; overflow: auto; padding: 5px; margin: -5px; }
 .audio { display: grid; gap: 10px; }
 .interruttore { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
 .interruttore input { width: 26px; height: 26px; accent-color: var(--inchiostro); }
@@ -566,14 +647,19 @@ section.casa { height: 100%; position: relative; overflow: hidden; display: grid
   .guida { padding: 8px 12px 2px 10px; border-radius: 14px; line-height: 1.3; }
   .guida .ritratto { width: 46px; height: 46px; }
   .alto > .compito { display: block; padding: 0 4px; font-size: 1.05rem; line-height: 1.3; }
-  .foglio { flex: 1 1 0; min-height: 60px; padding: 9px 10px; }
-  .testa { min-height: 42px; }
+  .foglio { flex: 1 1 0; min-height: 60px; padding: 10px 10px 6px; mask: linear-gradient(#0000, #000 7px calc(100% - 7px), #0000); }
+  .fumetto { min-width: 30px; padding: 2px 7px 3px; border-radius: 12px; font-size: 1.02rem; box-shadow: 0 0 0 2px #fff, 0 3px 7px rgb(0 40 62 / .4); }
   .intestazione { padding: 0 8px 2px 14px; min-height: 42px; }
   .intestazione .avviso-limite { font-size: .9rem; line-height: 1.25; padding: 4px 10px; }
   .gioco:not([data-fase="pianifica"]) .intestazione { display: none; }
   .conta { font-size: 1.05rem; }
-  /* Con un blocco scelto gli attrezzi sono cinque: del conto restano i numeri. */
-  .intestazione:has([data-comando="elimina"]) .parola { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  /* Una riga sola: il conto con gli attrezzi del programma, oppure il blocco scelto con i suoi. */
+  .dettaglio { grid-column: auto; gap: 2px; min-height: 0; margin: 0; padding: 0; background: none; }
+  .dettaglio strong { font-size: 1.02rem; }
+  .dettaglio p span { display: block; font-size: .84rem; line-height: 1.15; }
+  .dettaglio :is(strong, span) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .intestazione:not(.con-scelta) .dettaglio, .con-scelta .costo, .con-scelta > .attrezzi > :not([aria-label="Annulla"]) { display: none; }
+  .intestazione .bottone.piatto { font-size: .94rem; padding-inline: .35em; }
   .traguardo { font-size: .9rem; }
   .attrezzi { gap: 0; }
   .basso { padding: 2px 9px 11px; gap: 7px; }
@@ -609,7 +695,8 @@ section.casa { height: 100%; position: relative; overflow: hidden; display: grid
 }
 /* Dritto: barra, mappa con i comandi, programma. */
 @media (max-width: 480px), (max-width: 640px) and (min-height: 501px) {
-  .gioco { --sopra-carte: -50px; padding: 8px 8px max(10px, var(--giu)); gap: 6px; grid-template: "barra" auto "mare" minmax(0, 1fr) "plancia" clamp(232px, 42dvh, 360px) / minmax(0, 1fr); }
+  .gioco:not(.intero) .foglio { --lato: 45px; --segno: 20px; --aria: 5px; --parola: none; --esteso: none; --verso: column; --intero: auto; --alto-chiuso: 45px; --figura: 25px; --piu: 30px; --giro: ""; --pila: 1.500px; --lato-capo: start; --fondo: none; --coda: none; --alto-coda: var(--lato); }
+  .gioco { --sopra-carte: -50px; padding: 8px 8px max(10px, var(--giu)); gap: 6px; grid-template: "barra" auto "mare" minmax(0, 1fr) "plancia" clamp(232px, min(43.500dvh, 52dvh - 57px), 360px) / minmax(0, 1fr); }
   .gioco.piu-mappe { grid-template-rows: auto minmax(0, 1fr) clamp(232px, 40dvh, 360px); }
   .gioco:where(:not(.intero)):has(.guida) { grid-template-rows: auto minmax(0, 1fr) clamp(296px, 47dvh, 360px); }
   .gioco[data-fase="esito"] { grid-template-rows: auto minmax(96px, 1fr) fit-content(76dvh); }
@@ -641,6 +728,7 @@ section.casa { height: 100%; position: relative; overflow: hidden; display: grid
 }
 /* Coricato: il programma a sinistra per tutta l'altezza, mappa e comandi a destra. */
 @media (min-width: 481px) and (max-height: 500px) {
+  .foglio { --lato: 45px; --segno: 20px; --aria: 5px; --parola: none; --esteso: none; --verso: column; --intero: auto; --alto-chiuso: 45px; --figura: 25px; --piu: 30px; --giro: ""; --pila: 1.500px; --lato-capo: start; --fondo: none; --coda: none; --alto-coda: var(--lato); }
   .gioco, .gioco[data-fase="esito"] { --sopra-carte: 0px; padding: 8px max(10px, var(--dx)) max(8px, var(--giu)) max(10px, var(--sx)); gap: 6px 10px; grid-template: "plancia barra" auto "plancia mare" minmax(0, 1fr) / minmax(0, 45fr) minmax(0, 55fr); }
   .plancia { align-self: stretch; }
   .plancia:has(.guida):has(.perso) .foglio { display: none; }
@@ -693,6 +781,9 @@ section.casa { height: 100%; position: relative; overflow: hidden; display: grid
   .finestra > footer { padding-block: 7px 10px; }
 }
 @media (min-width: 481px) and (max-width: 700px) and (max-height: 500px) {
+  .intestazione { padding: 0 4px 2px 12px; gap: 2px; }
+  .dettaglio strong { font-size: .92rem; }
+  .intestazione .attrezzi .bottone:not(.piatto) { min-width: 40px; }
   .gioco:not(.intero, [data-fase="esito"]) { grid-template-columns: minmax(0, 48fr) minmax(0, 52fr); }
   .palette { gap: 6px 4px; }
   .tessera.decisione { font-size: .74rem; }

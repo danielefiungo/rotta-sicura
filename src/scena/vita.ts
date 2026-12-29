@@ -102,11 +102,6 @@ const DELFINO = creaDelfino();
 
 export const GEOMETRIE_VITA: readonly THREE.BufferGeometry[] = [ANELLO, SCIA, GABBIANO.corpo, ...GABBIANO.ali, ...VELE, DELFINO];
 
-const ombra = (m: THREE.Mesh): THREE.Mesh => {
-  m.castShadow = true;
-  return m;
-};
-
 export function creaVita(m: Mappa, riflesso: <T extends THREE.Object3D>(o: T) => T): Vita {
   const gruppo = new THREE.Group();
   const [l, h] = [m.larghezza / 2, m.altezza / 2];
@@ -116,7 +111,7 @@ export function creaVita(m: Mappa, riflesso: <T extends THREE.Object3D>(o: T) =>
     const g = new THREE.Group();
     const a = new THREE.Mesh(GABBIANO.ali[0], PIUMA);
     const b = new THREE.Mesh(GABBIANO.ali[1], PIUMA);
-    g.add(ombra(new THREE.Mesh(GABBIANO.corpo, PIUMA)), ombra(a), ombra(b));
+    g.add(new THREE.Mesh(GABBIANO.corpo, PIUMA), a, b);
     g.scale.setScalar(1.05 + caso(i, 61) * 0.35);
     gruppo.add(riflesso(g));
     const primo = i < 4;
@@ -129,7 +124,7 @@ export function creaVita(m: Mappa, riflesso: <T extends THREE.Object3D>(o: T) =>
   // Le vele bordeggiano nel corridoio libero fra gli isolotti a nord.
   const vele = [{ z: -h - 3.55, v: 0.1, s: 1.05, da: 0.2 }, { z: -h - 7.3, v: -0.075, s: 1.3, da: 0.66 }, { z: -h - 3.45, v: 0.1, s: 0.8, da: 0.78 }].map((q, i) => {
     const g = new THREE.Group();
-    const scafo = ombra(new THREE.Mesh(VELE[i]!, LEGNO));
+    const scafo = new THREE.Mesh(VELE[i]!, LEGNO);
     const scia = new THREE.Mesh(SCIA, SCHIUMA);
     scia.position.set(-0.42, 0.012, 0);
     g.add(riflesso(scafo), scia);
@@ -141,7 +136,7 @@ export function creaVita(m: Mappa, riflesso: <T extends THREE.Object3D>(o: T) =>
 
   // Coppie di delfini: saltano e spariscono, poi qualche secondo di quiete.
   const delfini = [0, 1].map(() => {
-    const d = ombra(new THREE.Mesh(DELFINO, PELLE));
+    const d = new THREE.Mesh(DELFINO, PELLE);
     const su = new THREE.Mesh(ANELLO, SCHIUMA.clone());
     const giu = new THREE.Mesh(ANELLO, SCHIUMA.clone());
     gruppo.add(riflesso(d), su, giu);

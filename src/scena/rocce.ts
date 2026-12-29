@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Tema } from './temi.ts';
 import { caso, liscio } from './rumore.ts';
 
-interface Forma { readonly pos: THREE.Vector3[]; readonly nor: THREE.Vector3[] }
+interface Forma { readonly pos: THREE.Vector3[]; readonly nor: THREE.Vector3[]; readonly indici: number[] }
 
 /**
  * Un masso scolpito da piani: facce ampie, spigoli smussati. Gli smussi sfumano fra le normali delle
@@ -35,14 +35,23 @@ function scolpisci(k: number): Forma {
   }
   const pos: THREE.Vector3[] = [];
   const nor: THREE.Vector3[] = [];
+  const indici: number[] = [];
+  // Le facce vicine condividono i vertici uguali: la scheda grafica ne lavora circa un quinto.
+  const noti = new Map<string, number>();
+  const vertice = (p: THREE.Vector3, n: THREE.Vector3): number => {
+    const k = [...p.toArray(), ...n.toArray()].map((x) => x.toFixed(6)).join();
+    let i = noti.get(k);
+    if (i === undefined) {
+      noti.set(k, i = pos.push(p) - 1);
+      nor.push(n);
+    }
+    return i;
+  };
   const ab = new THREE.Vector3();
   const ac = new THREE.Vector3();
   const triangolo = (p: readonly THREE.Vector3[], n: readonly THREE.Vector3[]): void => {
     const verso = ab.subVectors(p[1]!, p[0]!).cross(ac.subVectors(p[2]!, p[0]!)).dot(n[0]!.clone().add(n[1]!).add(n[2]!));
-    for (const i of verso >= 0 ? [0, 1, 2] : [0, 2, 1]) {
-      pos.push(p[i]!);
-      nor.push(n[i]!);
-    }
+    for (const i of verso >= 0 ? [0, 1, 2] : [0, 2, 1]) indici.push(vertice(p[i]!, n[i]!));
   };
   const centri = piani.map((_, f) => {
     const suoi = vertici.filter((v) => v.di.includes(f));
@@ -78,7 +87,7 @@ function scolpisci(k: number): Forma {
       triangolo([dentro(f, v), dentro(g, q), dentro(g, v)], [normale(f), normale(g), normale(g)]);
     }
   }
-  return { pos, nor };
+  return { pos, nor, indici };
 }
 const FORME = Array.from({ length: 12 }, (_, k) => scolpisci(k));
 
@@ -117,6 +126,7 @@ export function creaMassi(massi: readonly Masso[], tema: Tema): THREE.Mesh | nul
   const pos: number[] = [];
   const nor: number[] = [];
   const col: number[] = [];
+  const indici: number[] = [];
   for (const s of massi) {
     const forma = FORME[Math.floor(caso(s.seme, 1) * FORME.length)]!;
     mat.compose(
@@ -127,6 +137,8 @@ export function creaMassi(massi: readonly Masso[], tema: Tema): THREE.Mesh | nul
     matN.getNormalMatrix(mat);
     const tono = 0.86 + caso(s.seme, 6) * 0.24;
     const tinta = caso(s.seme, 7) * 0.8;
+    const da = pos.length / 3;
+    for (const i of forma.indici) indici.push(da + i);
     forma.pos.forEach((p, i) => {
       v.copy(p).applyMatrix4(mat);
       n.copy(forma.nor[i]!).applyMatrix3(matN).normalize();
@@ -142,6 +154,7 @@ export function creaMassi(massi: readonly Masso[], tema: Tema): THREE.Mesh | nul
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(indici);
   const mesh = new THREE.Mesh(g, PIETRA);
   mesh.castShadow = true;
   mesh.receiveShadow = true;

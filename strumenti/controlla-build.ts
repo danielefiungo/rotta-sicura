@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { PARTI } from '../src/audio/suono.ts';
 
 /**
  * Ultimo passo di `npm run build`. Ferma la distribuzione se contiene materiale di collaudo
@@ -30,7 +31,8 @@ for (const f of file.filter((x) => /\.(js|css|html|txt|svg)$/.test(x))) {
 }
 for (const f of file) if (/SCHEDE|\.map$|\.ts$/.test(f)) problemi.push(`${relative(radice, f)} non va distribuito`);
 
-const effetti = ['tema', 'ritmo', 'motore', 'incastro', 'boa', 'errore', 'porto', 'sonar', 'scudo', 'allarme', 'chiusa', 'corrente', 'siluro', 'spruzzo', 'vittoria'];
+const musica = Array.from({ length: PARTI }, (_, i) => [`tema-${i + 1}`, `ritmo-${i + 1}`]).flat();
+const effetti = [...musica, 'motore', 'incastro', 'boa', 'errore', 'porto', 'sonar', 'scudo', 'allarme', 'chiusa', 'corrente', 'siluro', 'spruzzo', 'vittoria'];
 for (const f of ['index.html', 'licenze.txt', 'gpl-3.0.txt', 'icona.svg', ...effetti.map((n) => `audio/${n}.mp3`)]) if (!existsSync(join(radice, f))) problemi.push(`Manca ${f}`);
 
 if (problemi.length) {

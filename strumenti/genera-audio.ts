@@ -1,16 +1,17 @@
 /**
  * Compone e sintetizza tutta la musica e gli effetti di Rotta sicura, senza campioni esterni.
  * Uso: npm run audio   (serve ffmpeg con libmp3lame nel PATH; i file generati sono già inclusi)
+ *      npm run audio -- tema     rigenera solo una voce: tema, ritmo o effetti
  *
  * I loop sono circolari: la coda delle ultime note rientra all'inizio. Il file contiene
  * ANTICIPO secondi in più prima e dopo, così il punto di ripetizione resta esatto anche se
  * la codifica MP3 aggiunge un piccolo ritardo.
  */
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ANTICIPO, BATTUTE, BPM, DURATA_MUSICA } from '../src/audio/suono.ts';
+import { ANTICIPO, BATTUTE, BPM, DURATA_MUSICA, DURATA_PARTE, PARTI } from '../src/audio/suono.ts';
 
 const F = 44100;
 /** Un ottavo: ce ne sono sei per battuta, tre per movimento. */
@@ -259,10 +260,12 @@ function normalizza(t: Traccia, picco: number): Traccia {
 
 // Musica da avventura di pirati, originale: 6/8 veloce in re minore. Gli archi bassi galoppano sotto a tutto;
 // il tema lo portano violini e fisarmonica, poi i corni e la ciurma. In mezzo una strofa furtiva a chiamata e
-// risposta, un canto largo dei corni e un agguato di soli tamburi e contrabbassi.
+// risposta, un canto largo dei corni e un agguato di soli tamburi e contrabbassi. Nel secondo movimento canta la
+// ciurma, si balla una giga e parte la caccia; il terzo comincia di notte, sottovoce, e torna al tema un tono sopra.
 // Accordi: fondamentale del basso (MIDI) e tre note per l'accompagnamento.
 const ACCORDI = {
   Dm: [38, [62, 65, 69]], Bb: [34, [62, 65, 70]], C: [36, [60, 64, 67]], F: [41, [60, 65, 69]], Gm: [43, [62, 67, 70]], A: [33, [61, 64, 69]],
+  Am: [33, [60, 64, 69]], Eb: [39, [63, 67, 70]],
 } satisfies Record<string, [number, number[]]>;
 type Accordo = keyof typeof ACCORDI;
 /** Battuta della sezione, ottavo di partenza, nota MIDI, durata in ottavi. */
@@ -312,23 +315,98 @@ const AGGUATO: readonly Nota[] = [
   ...[64, 65, 67, 69, 70, 73].map((n, i): Nota => [7, i, n, 1]),
 ];
 
-type Parte = 'tema' | 'strofa' | 'largo' | 'agguato';
-/** `pieno`: entrano anche corni e ciurma. */
-interface Sezione { parte: Parte; accordi: readonly Accordo[]; pieno: boolean }
+// Canto della ciurma, in fa: passo lungo e corto, come chi tira una cima.
+const CANTO: readonly Nota[] = [
+  [0, 0, 72, 2], [0, 2, 72, 1], [0, 3, 69, 2], [0, 5, 72, 1],
+  [1, 0, 74, 2], [1, 2, 70, 1], [1, 3, 74, 3],
+  [2, 0, 72, 2], [2, 2, 69, 1], [2, 3, 65, 2], [2, 5, 69, 1],
+  [3, 0, 67, 3],
+  [4, 0, 69, 2], [4, 2, 69, 1], [4, 3, 74, 2], [4, 5, 76, 1],
+  [5, 0, 77, 2], [5, 2, 74, 1], [5, 3, 70, 3],
+  [6, 0, 72, 2], [6, 2, 70, 1], [6, 3, 67, 2], [6, 5, 64, 1],
+  [7, 0, 65, 3],
+];
+// Giga: ottavi di corsa, un giro di ballo sul ponte.
+const GIGA: readonly Nota[] = [
+  ...[74, 77, 81, 79, 77, 76].map((n, i): Nota => [0, i, n, 1]),
+  ...[76, 72, 67, 72, 74, 76].map((n, i): Nota => [1, i, n, 1]),
+  ...[77, 74, 69, 74, 76, 77].map((n, i): Nota => [2, i, n, 1]),
+  [3, 0, 76, 1], [3, 1, 73, 1], [3, 2, 69, 1], [3, 3, 76, 3],
+  [4, 0, 82, 1], [4, 1, 81, 1], [4, 2, 82, 1], [4, 3, 77, 2], [4, 5, 74, 1],
+  [5, 0, 79, 1], [5, 1, 77, 1], [5, 2, 79, 1], [5, 3, 76, 2], [5, 5, 72, 1],
+  ...[76, 77, 76, 73, 74, 76].map((n, i): Nota => [6, i, n, 1]),
+  [7, 0, 74, 2], [7, 2, 69, 1], [7, 3, 74, 3],
+];
+// Caccia: lo stesso scatto di tre note che sale di gradino in gradino.
+const CACCIA: readonly Nota[] = [
+  [0, 0, 67, 1], [0, 1, 67, 1], [0, 2, 70, 1], [0, 3, 74, 3], [1, 0, 72, 1], [1, 1, 70, 1], [1, 2, 69, 1], [1, 3, 67, 3],
+  [2, 0, 65, 1], [2, 1, 65, 1], [2, 2, 69, 1], [2, 3, 74, 3], [3, 0, 77, 1], [3, 1, 76, 1], [3, 2, 74, 1], [3, 3, 69, 3],
+  [4, 0, 67, 1], [4, 1, 67, 1], [4, 2, 70, 1], [4, 3, 75, 3], [5, 0, 75, 1], [5, 1, 74, 1], [5, 2, 75, 1], [5, 3, 79, 3],
+  [6, 0, 81, 2], [6, 2, 79, 1], [6, 3, 76, 3], [7, 0, 73, 1], [7, 1, 76, 1], [7, 2, 79, 1], [7, 3, 81, 3],
+];
+// Notte in coperta: la melodia si allunga, sotto resta il passo degli arpeggi.
+const NOTTE: readonly Nota[] = [
+  [0, 0, 69, 3], [0, 3, 74, 2], [0, 5, 76, 1],
+  [1, 0, 76, 4], [1, 4, 72, 1], [1, 5, 69, 1],
+  [2, 0, 70, 3], [2, 3, 74, 2], [2, 5, 76, 1],
+  [3, 0, 77, 3], [3, 3, 72, 3],
+  [4, 0, 70, 3], [4, 3, 74, 2], [4, 5, 79, 1],
+  [5, 0, 77, 4], [5, 4, 76, 1], [5, 5, 74, 1],
+  [6, 0, 75, 3], [6, 3, 79, 2], [6, 5, 77, 1],
+  [7, 0, 76, 5],
+];
+// Ultima salita: si ferma sull'accordo di la, che riporta alla prima battuta.
+const SALITA: readonly Nota[] = [
+  [0, 0, 70, 2], [0, 2, 74, 1], [0, 3, 79, 3], [1, 0, 79, 1], [1, 1, 77, 1], [1, 2, 76, 1], [1, 3, 74, 3],
+  [2, 0, 69, 2], [2, 2, 73, 1], [2, 3, 76, 3], [3, 0, 79, 1], [3, 1, 77, 1], [3, 2, 76, 1], [3, 3, 73, 3],
+  [4, 0, 74, 2], [4, 2, 77, 1], [4, 3, 82, 3], [5, 0, 76, 2], [5, 2, 79, 1], [5, 3, 84, 3],
+  [6, 0, 81, 6], ...[69, 73, 76, 79, 76, 73].map((n, i): Nota => [7, i, n, 1]),
+];
+
+type Parte = 'tema' | 'strofa' | 'largo' | 'agguato' | 'canto' | 'giga' | 'caccia' | 'notte' | 'salita';
+/** `pieno`: entrano anche corni e ciurma. `su`: semitoni di trasporto. */
+interface Sezione { parte: Parte; accordi: readonly Accordo[]; pieno: boolean; su?: number }
 const GIRO: readonly Accordo[] = ['Dm', 'Dm', 'Bb', 'C', 'Dm', 'Gm', 'A', 'Dm'];
 const APERTO: readonly Accordo[] = ['Bb', 'F', 'C', 'Dm', 'Bb', 'F', 'Gm', 'A'];
+const FURTIVO: readonly Accordo[] = ['Dm', 'Dm', 'A', 'A', 'Dm', 'C', 'Bb', 'A'];
+const CUPO: readonly Accordo[] = ['Dm', 'Dm', 'Bb', 'Bb', 'C', 'C', 'A', 'A'];
+const CORALE: readonly Accordo[] = ['F', 'Bb', 'F', 'C', 'Dm', 'Bb', 'C', 'F'];
+const BALLO: readonly Accordo[] = ['Dm', 'C', 'Dm', 'A', 'Bb', 'C', 'A', 'Dm'];
+const FUGA: readonly Accordo[] = ['Gm', 'Gm', 'Dm', 'Dm', 'Eb', 'Eb', 'A', 'A'];
+const LUNA: readonly Accordo[] = ['Dm', 'Am', 'Bb', 'F', 'Gm', 'Dm', 'Eb', 'A'];
 const SEZIONI: readonly Sezione[] = [
+  // Primo movimento: si salpa.
   { parte: 'tema', accordi: GIRO, pieno: false },
   { parte: 'tema', accordi: GIRO, pieno: true },
-  { parte: 'strofa', accordi: ['Dm', 'Dm', 'A', 'A', 'Dm', 'C', 'Bb', 'A'], pieno: false },
+  { parte: 'strofa', accordi: FURTIVO, pieno: false },
   { parte: 'tema', accordi: GIRO, pieno: true },
   { parte: 'largo', accordi: APERTO, pieno: false },
   { parte: 'largo', accordi: APERTO, pieno: true },
-  { parte: 'agguato', accordi: ['Dm', 'Dm', 'Bb', 'Bb', 'C', 'C', 'A', 'A'], pieno: false },
+  { parte: 'agguato', accordi: CUPO, pieno: false },
   { parte: 'tema', accordi: GIRO, pieno: false },
   { parte: 'tema', accordi: GIRO, pieno: true },
+  // Secondo: la ciurma canta e balla, poi si dà la caccia.
+  { parte: 'canto', accordi: CORALE, pieno: false },
+  { parte: 'canto', accordi: CORALE, pieno: true },
+  { parte: 'giga', accordi: BALLO, pieno: false },
+  { parte: 'giga', accordi: BALLO, pieno: true },
+  { parte: 'canto', accordi: CORALE, pieno: true },
+  { parte: 'caccia', accordi: FUGA, pieno: false },
+  { parte: 'caccia', accordi: FUGA, pieno: true },
+  { parte: 'giga', accordi: BALLO, pieno: true },
+  { parte: 'tema', accordi: GIRO, pieno: true },
+  // Terzo: notte, tempesta, ritorno.
+  { parte: 'notte', accordi: LUNA, pieno: false },
+  { parte: 'notte', accordi: LUNA, pieno: true },
+  { parte: 'caccia', accordi: FUGA, pieno: false },
+  { parte: 'agguato', accordi: CUPO, pieno: false },
+  { parte: 'largo', accordi: APERTO, pieno: true },
+  { parte: 'giga', accordi: BALLO, pieno: false },
+  { parte: 'tema', accordi: GIRO, pieno: true, su: 2 },
+  { parte: 'largo', accordi: APERTO, pieno: true, su: 2 },
+  { parte: 'salita', accordi: ['Gm', 'Gm', 'A', 'A', 'Bb', 'C', 'A', 'A'], pieno: true },
 ];
-if (SEZIONI.length * 8 !== BATTUTE) throw new Error('Le sezioni non riempiono il loop');
+if (SEZIONI.length * 8 !== BATTUTE) throw new Error('Le sezioni non riempiono il brano');
 
 const SCALA = [0, 2, 4, 5, 7, 9, 10];
 /** Due gradi sotto nella scala di re minore; il do diesis resta quello dell'accordo di la. */
@@ -370,7 +448,10 @@ const bronzo = (f: number): Float32Array => colpo(Math.round(2.6 * F), (i) => {
 
 /** Percorre le battute dell'intero brano. */
 const perBattuta = (f: (b: number, fondo: number, note: readonly number[], s: Sezione, k: number) => void): void =>
-  SEZIONI.forEach((s, n) => s.accordi.forEach((a, k) => f(n * 8 + k, ACCORDI[a][0], ACCORDI[a][1], s, k)));
+  SEZIONI.forEach((s, n) => s.accordi.forEach((a, k) => {
+    const su = s.su ?? 0;
+    f(n * 8 + k, ACCORDI[a][0] + su, ACCORDI[a][1].map((x) => x + su), s, k);
+  }));
 
 /** Gli ottavi in mezzo arrivano un soffio dopo: il galoppo resta teso ma non suona come una macchina. */
 const dondolo = (ottavo: number): number => [0, 0.03, 0.02][((ottavo % 3) + 3) % 3]! * OTTAVO;
@@ -385,12 +466,14 @@ function tema(): Traccia {
   const punta = tamburo(176, 1100);
   perBattuta((b, fondo, note, s, k) => {
     const furtiva = s.parte === 'strofa';
+    const notturna = s.parte === 'notte';
+    const quieta = furtiva || notturna;
     const risponde = furtiva && k % 4 > 1;
     const basso = fondo < 36 ? fondo + 12 : fondo;
     // Il galoppo: violoncelli su fondamentale, quinta e ottava, viole sulle note dell'accordo.
     const passi = [0, 0, 7, 0, 0, 12];
-    if (!furtiva) passi.forEach((su, q) => metti(t, archi(hz(basso + su), OTTAVO * 0.5, 0.008, 0.03), istante(b, q) + umano(), q % 3 ? 0.13 : 0.21, -0.35));
-    if (s.parte !== 'agguato' && !furtiva) for (const q of [1, 2, 4, 5]) metti(t, archi(hz(note[(q + k) % 3]!), OTTAVO * 0.42, 0.008, 0.03), istante(b, q) + umano(), 0.075, 0.4);
+    if (!quieta) passi.forEach((su, q) => metti(t, archi(hz(basso + su), OTTAVO * 0.5, 0.008, 0.03), istante(b, q) + umano(), q % 3 ? 0.13 : 0.21, -0.35));
+    if (s.parte !== 'agguato' && !quieta) for (const q of [1, 2, 4, 5]) metti(t, archi(hz(note[(q + k) % 3]!), OTTAVO * 0.42, 0.008, 0.03), istante(b, q) + umano(), 0.075, 0.4);
     // Contrabbassi: tengono la nota, tranne nella strofa dove camminano in punta di piedi.
     if (furtiva) {
       for (const [q, su, vol] of [[0, 0, 0.6], [2, 7, 0.3], [3, 12, 0.5], [5, 7, 0.3]] as const) metti(t, pizzicato(hz(basso + su), 0.5, 0.42), istante(b, q), vol, -0.1);
@@ -399,27 +482,39 @@ function tema(): Traccia {
       metti(t, archi(hz(fondo), OTTAVO * 5.4, 0.03, 0.08), istante(b, 0), 0.12, 0);
       metti(t, pizzicato(hz(basso), 0.5, 0.42), istante(b, 0), 0.34, 0);
     }
+    if (notturna) {
+      // Arpeggio pizzicato che sale e scende sull'accordo: la notte è quieta ma la barca va.
+      [basso + 12, note[0]!, note[1]!, note[2]!, note[1]!, note[0]!].forEach((n, q) => metti(t, pizzicato(hz(n), 0.6, 0.55), istante(b, q) + umano(), q % 3 ? 0.17 : 0.24, q % 2 ? 0.4 : -0.4));
+      note.forEach((n, i) => metti(t, archi(hz(n), OTTAVO * 5.7, 0.16, 0.12), istante(b, 0), 0.05, [-0.5, 0.1, 0.5][i]!));
+    }
     // Tamburi grandi: due colpi a battuta e una rincorsa ogni quattro.
-    metti(t, grande, istante(b, 0), furtiva ? 0.16 : 0.29, 0);
-    if (!furtiva) metti(t, medio, istante(b, 3), 0.2, 0.1);
-    if (!furtiva && k % 2) metti(t, medio, istante(b, 5), 0.15, -0.15);
+    metti(t, grande, istante(b, 0), quieta ? 0.16 : 0.29, 0);
+    if (!quieta) metti(t, medio, istante(b, 3), 0.2, 0.1);
+    if (!quieta && k % 2) metti(t, medio, istante(b, 5), 0.15, -0.15);
     if (k % 4 === 3) for (const q of [3, 4, 5]) metti(t, medio, istante(b, q), 0.14 + (q - 3) * 0.05, 0.25 - q * 0.05);
-    if (furtiva) for (const q of [2, 5]) metti(t, punta, istante(b, q), 0.1, 0.3);
+    if (quieta) for (const q of [2, 5]) metti(t, punta, istante(b, q), 0.1, 0.3);
     if (risponde || s.parte === 'agguato') for (const q of [0, 3]) metti(t, piede, istante(b, q), 0.32);
     if (risponde) metti(t, mani(), istante(b, 3), 0.28, 0.2);
+    // Ballo e canto: battimani sul secondo movimento, cucchiai in levare e l'«oh!» della ciurma a fine frase.
+    if (s.parte === 'canto' || s.parte === 'giga') {
+      if (s.pieno) metti(t, mani(), istante(b, 3), 0.22, 0.2);
+      for (const q of [2, 5]) metti(t, cucchiai, istante(b, q), 0.07, -0.5);
+    }
+    if (s.parte === 'canto' && k % 4 === 3) for (const q of [3, 4]) note.forEach((n, i) => metti(t, ciurma(hz(n - 12), OTTAVO * (q === 3 ? 0.8 : 1.9)), istante(b, q), 0.11, [-0.4, 0, 0.4][i]!));
+    if (s.parte === 'caccia') for (const q of [0, 1, 2]) metti(t, punta, istante(b, q), 0.12, -0.3);
     // Coro a bocca chiusa sull'accordo, dove la musica si apre.
-    if (s.pieno && s.parte === 'largo') note.forEach((n, i) => metti(t, ciurma(hz(n - 12), OTTAVO * 5.8), istante(b, 0), 0.075, [-0.4, 0, 0.4][i]!));
+    if (s.pieno && (s.parte === 'largo' || s.parte === 'salita')) note.forEach((n, i) => metti(t, ciurma(hz(n - 12), OTTAVO * 5.8), istante(b, 0), 0.075, [-0.4, 0, 0.4][i]!));
   });
   SEZIONI.forEach((s, n) => {
     const canta = (note: readonly Nota[], suona: (nota: number, sec: number, quando: number, accento: number) => void): void => {
-      for (const [b, q, nota, dur] of note) suona(nota, dur * OTTAVO, istante(n * 8 + b, q) + umano(), q % 3 === 0 ? 1 : 0.86);
+      for (const [b, q, nota, dur] of note) suona(nota + (s.su ?? 0), dur * OTTAVO, istante(n * 8 + b, q) + umano(), q % 3 === 0 ? 1 : 0.86);
     };
     if (s.parte === 'tema') canta(TEMA, (nota, sec, quando, a) => {
       metti(t, archi(hz(nota), sec * 0.86, 0.01), quando, (s.pieno ? 0.27 : 0.22) * a, 0.15);
       metti(t, fisarmonica(hz(nota), sec * 0.9, 0.3), quando, 0.13 * a, 0.05);
       metti(t, pizzicato(hz(nota), 0.2 + sec, 0.62), quando, 0.16 * a, 0.2);
       if (!s.pieno) return;
-      metti(t, archi(hz(terzaSotto(nota)), sec * 0.86, 0.014), quando, 0.05 * a, 0.45);
+      metti(t, archi(hz(terzaSotto(nota - (s.su ?? 0)) + (s.su ?? 0)), sec * 0.86, 0.014), quando, 0.05 * a, 0.45);
       metti(t, corno(hz(nota - 12), sec * 0.9), quando, 0.15 * a, -0.2);
       metti(t, ciurma(hz(nota - 12), sec * 0.98), quando, 0.09 * a, -0.05);
     });
@@ -446,13 +541,51 @@ function tema(): Traccia {
       metti(t, pizzicato(hz(nota + 12), 0.3 + sec, 0.5), quando, 0.16 * a, 0.3);
     });
   });
+  SEZIONI.forEach((s, n) => {
+    const canta = (note: readonly Nota[], suona: (nota: number, sec: number, quando: number, accento: number) => void): void => {
+      for (const [b, q, nota, dur] of note) suona(nota + (s.su ?? 0), dur * OTTAVO, istante(n * 8 + b, q) + umano(), q % 3 === 0 ? 1 : 0.86);
+    };
+    // Il canto comincia da una fisarmonica sola; poi lo riprende tutta la ciurma, con i corni sotto.
+    if (s.parte === 'canto') canta(CANTO, (nota, sec, quando, a) => {
+      metti(t, fisarmonica(hz(nota), sec * 0.9, 0.35), quando, (s.pieno ? 0.13 : 0.2) * a, 0.1);
+      metti(t, pizzicato(hz(nota), 0.2 + sec, 0.6), quando, 0.16 * a, -0.25);
+      metti(t, ciurma(hz(nota - 12), sec * 0.97), quando, (s.pieno ? 0.22 : 0.08) * a, -0.05);
+      if (!s.pieno) return;
+      metti(t, archi(hz(nota), sec * 0.88, 0.012), quando, 0.16 * a, 0.25);
+      metti(t, corno(hz(nota - 12), sec * 0.9), quando, 0.12 * a, -0.25);
+    });
+    if (s.parte === 'giga') canta(GIGA, (nota, sec, quando, a) => {
+      metti(t, archi(hz(nota), sec * 0.74, 0.008, 0.04), quando, 0.22 * a, 0.2);
+      metti(t, fisarmonica(hz(nota), sec * 0.8, 0.25), quando, 0.15 * a, -0.1);
+      metti(t, pizzicato(hz(nota), 0.2 + sec, 0.65), quando, 0.15 * a, -0.3);
+      if (s.pieno) metti(t, archi(hz(nota - 12), sec * 0.74, 0.01, 0.04), quando, 0.13 * a, -0.35);
+    });
+    if (s.parte === 'caccia') canta(CACCIA, (nota, sec, quando, a) => {
+      metti(t, corno(hz(nota - 12), sec * 0.9), quando, 0.22 * a, -0.2);
+      metti(t, archi(hz(nota), sec * 0.8, 0.008), quando, (s.pieno ? 0.24 : 0.17) * a, 0.2);
+      if (!s.pieno) return;
+      metti(t, corno(hz(nota), sec * 0.9), quando, 0.1 * a, 0.3);
+      metti(t, ciurma(hz(nota - 12), sec * 0.95), quando, 0.1 * a, 0);
+    });
+    if (s.parte === 'notte') canta(NOTTE, (nota, sec, quando, a) => {
+      metti(t, fisarmonica(hz(nota), sec * 0.96, 0.3), quando, 0.2 * a, 0.1);
+      if (s.pieno) metti(t, archi(hz(nota), sec * 0.98, 0.07, 0.1), quando, 0.17 * a, 0.3);
+      if (s.pieno) metti(t, corno(hz(nota - 12), sec * 0.96), quando, 0.13 * a, -0.3);
+    });
+    if (s.parte === 'salita') canta(SALITA, (nota, sec, quando, a) => {
+      metti(t, archi(hz(nota), sec * 0.9, 0.012), quando, 0.25 * a, 0.2);
+      metti(t, corno(hz(nota - 12), sec * 0.94), quando, 0.2 * a, -0.2);
+      metti(t, ciurma(hz(nota - 12), sec * 0.97), quando, 0.1 * a, 0);
+    });
+  });
   // Campana di bordo quando si salpa e all'agguato; qualche gabbiano dove la musica respira.
-  for (const b of [0, 48]) for (const [q, vol] of [[0, 0.075], [2, 0.05]] as const) metti(t, bronzo(hz(86)), istante(b, q), vol, 0.5);
-  for (const [b, q, alto, dur, pan] of [[17, 3, 1500, 0.4, -0.7], [18, 0, 1380, 0.34, -0.6], [49, 0, 1620, 0.38, 0.7], [49, 3, 1450, 0.34, 0.6], [51, 3, 1420, 0.4, -0.8]] as const) {
+  for (const b of [0, 48, 72, 144, 168]) for (const [q, vol] of [[0, 0.075], [2, 0.05]] as const) metti(t, bronzo(hz(86)), istante(b, q), vol, 0.5);
+  for (const [b, q, alto, dur, pan] of [[17, 3, 1500, 0.4, -0.7], [18, 0, 1380, 0.34, -0.6], [49, 0, 1620, 0.38, 0.7], [49, 3, 1450, 0.34, 0.6], [51, 3, 1420, 0.4, -0.8],
+    [145, 3, 1480, 0.4, 0.7], [146, 0, 1360, 0.36, 0.6], [153, 3, 1560, 0.38, -0.7]] as const) {
     metti(t, gabbiano(alto, dur), istante(b, q), 0.032, pan);
   }
   // Un'onda di piatti monta prima delle sezioni piene e si rompe sul primo colpo.
-  for (const b of [8, 24, 32, 40, 56, 64]) {
+  for (const b of [8, 24, 32, 40, 56, 64, 80, 96, 104, 120, 136, 160, 176, 192, 200, 208]) {
     const n = Math.round(3.4 * F);
     const cresta = Math.round(1.9 * F);
     const piatti = rumore(n, 2600, 9500).map((v, i) => v * (i < cresta ? (i / cresta) ** 3 : Math.exp(-(i - cresta) / 16000)) * Math.min(1, (n - i) / 3000));
@@ -491,7 +624,7 @@ function ritmo(): Traccia {
     metti(t, medio, in_(3), 0.32, 0.2);
     metti(t, medio, in_(5), 0.2, -0.2);
     metti(t, piede, in_(3), 0.3);
-    if (s.pieno || s.parte === 'strofa') metti(t, mani(), in_(3), 0.26, 0.2);
+    if ((s.pieno && s.parte !== 'notte') || s.parte === 'strofa') metti(t, mani(), in_(3), 0.26, 0.2);
     if (b % 2) metti(t, cucchiai, in_(5), 0.12, 0.5);
     // Violini in ottavi stretti, in alto: rincorrono la melodia senza coprirla.
     [0, 1, 2, 3, 4, 5].forEach((q) => metti(t, archi(hz(note[[0, 1, 2, 1, 2, 1][(q + k) % 6]!]! + 12), OTTAVO * 0.4, 0.006, 0.025), in_(q), q % 3 ? 0.075 : 0.11, -0.45));
@@ -585,8 +718,9 @@ const EFFETTI: Record<string, Traccia> = {
 
 /* ----------------------------------------------------------------- scrittura */
 
-function wav(t: Traccia, anticipo: number): Buffer {
-  const n = t.s.length;
+/** Un tratto della traccia con il suo anticipo prima e dopo; oltre i bordi il brano ricomincia. */
+function wav(t: Traccia, anticipo: number, da = 0, n = t.s.length): Buffer {
+  const giro = t.s.length;
   const a = Math.round(anticipo * F);
   const tot = n + 2 * a;
   const b = Buffer.alloc(44 + tot * 4);
@@ -603,24 +737,44 @@ function wav(t: Traccia, anticipo: number): Buffer {
   b.write('data', 36);
   b.writeUInt32LE(tot * 4, 40);
   for (let i = 0; i < tot; i++) {
-    const k = (((i - a) % n) + n) % n;
+    const k = (((da + i - a) % giro) + giro) % giro;
     b.writeInt16LE(Math.round(Math.max(-1, Math.min(1, t.s[k]!)) * 32767), 44 + i * 4);
     b.writeInt16LE(Math.round(Math.max(-1, Math.min(1, t.d[k]!)) * 32767), 46 + i * 4);
   }
   return b;
 }
 
-function scrivi(nome: string, t: Traccia, anticipo: number, kbps: number): void {
+function scrivi(nome: string, t: Traccia, anticipo: number, kbps: number, da?: number, n?: number): void {
   const tmp = join(tmpdir(), `rotta-sicura-${process.pid}-${nome}.wav`);
-  writeFileSync(tmp, wav(t, anticipo));
+  writeFileSync(tmp, wav(t, anticipo, da, n));
   const r = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', tmp, '-map_metadata', '-1', '-codec:a', 'libmp3lame', '-b:a', `${kbps}k`, join(uscita, `${nome}.mp3`)], { stdio: 'inherit' });
   rmSync(tmp);
   if (r.status !== 0) throw new Error(`ffmpeg non ha convertito ${nome}`);
 }
 
+function scriviParti(nome: string, t: Traccia, kbps: number): void {
+  const n = Math.round(DURATA_PARTE * F);
+  for (let k = 0; k < PARTI; k++) scrivi(`${nome}-${k + 1}`, t, ANTICIPO, kbps, k * n, n);
+}
+
+const VOCI: Record<string, () => void> = {
+  tema: () => scriviParti('tema', tema(), 112),
+  ritmo: () => scriviParti('ritmo', ritmo(), 96),
+  effetti: () => {
+    scrivi('motore', motore(), ANTICIPO, 80);
+    for (const [nome, t] of Object.entries(EFFETTI)) scrivi(nome, t, 0, 80);
+  },
+};
+
 mkdirSync(uscita, { recursive: true });
-scrivi('tema', tema(), ANTICIPO, 112);
-scrivi('ritmo', ritmo(), ANTICIPO, 96);
-scrivi('motore', motore(), ANTICIPO, 80);
-for (const [nome, t] of Object.entries(EFFETTI)) scrivi(nome, t, 0, 80);
-console.log(`Loop musicale: ${DURATA_MUSICA.toFixed(3)} s, 6/8 a ${BPM} movimenti al minuto. ${Object.keys(EFFETTI).length} effetti.`);
+const scelte = process.argv.slice(2);
+for (const v of scelte) if (!VOCI[v]) throw new Error(`Voce sconosciuta: ${v}. Sono ${Object.keys(VOCI).join(', ')}.`);
+if (scelte.length === 1) VOCI[scelte[0]!]!();
+else {
+  // Una voce per processo: insieme ci mettono quanto la più lunga.
+  const esiti = await Promise.all((scelte.length ? scelte : Object.keys(VOCI)).map((v) => new Promise<number | null>((fatto) => {
+    spawn(process.execPath, [import.meta.filename, v], { stdio: 'inherit' }).on('exit', fatto);
+  })));
+  if (esiti.some((e) => e !== 0)) process.exit(1);
+  console.log(`Musica: ${DURATA_MUSICA.toFixed(1)} s in ${PARTI} parti, 6/8 a ${BPM} movimenti al minuto. ${Object.keys(EFFETTI).length} effetti.`);
+}

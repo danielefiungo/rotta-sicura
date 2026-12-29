@@ -8,6 +8,12 @@ import { Palco } from './palco.ts';
 import type { Navigazione } from './schermate.ts';
 import { finestraAudio, finestraOpzioni, schermataCasa, schermataMissioni } from './schermate.ts';
 
+/** Millisecondi fra un fotogramma e l'altro: fluido durante la prova, metà quando si muovono solo mare e gabbiani. */
+const VIVACE = 1000 / 60;
+const QUIETO = 1000 / 30;
+/** Per quanto si resta al passo vivace dopo l'ultimo movimento: le transizioni finiscono fluide. */
+const STRASCICO = 1200;
+
 type Schermata = 'casa' | 'missioni' | 'gioco';
 
 /** Collega archivio, suono, scena e schermate. Un solo ciclo di fotogrammi per tutta la pagina. */
@@ -20,6 +26,7 @@ export class App {
   private readonly nav: Navigazione;
   private schermata: Schermata = 'casa';
   private prima = 0;
+  private vivaceFino = 0;
 
   constructor(radice: HTMLElement) {
     this.radice = radice;
@@ -110,11 +117,15 @@ export class App {
   }
 
   private fotogramma(t: number): void {
+    requestAnimationFrame((x) => this.fotogramma(x));
+    if (this.schermata === 'gioco' && this.gioco.inMoto) this.vivaceFino = t + STRASCICO;
+    const intervallo = t < this.vivaceFino ? VIVACE : QUIETO;
+    // Gli schermi veloci chiamano anche 120 volte al secondo: i fotogrammi in più si saltano.
+    if (t - this.prima < intervallo - 6) return;
     // Dopo una sosta lunga si riparte da dove la barca era, senza salti.
     const dt = Math.min(100, t - this.prima);
     this.prima = t;
     if (this.schermata === 'gioco') this.gioco.fotogramma(dt);
-    if (this.schermata === 'gioco' || this.schermata === 'casa') this.palco.disegna(t);
-    requestAnimationFrame((x) => this.fotogramma(x));
+    if (this.schermata === 'gioco' || this.schermata === 'casa') this.palco.disegna(t, intervallo);
   }
 }

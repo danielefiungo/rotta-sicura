@@ -71,6 +71,11 @@ export function* visita(p: Programma): Generator<Blocco> {
   }
 }
 
+/** Il numero di ogni blocco, in ordine di lettura: prima il contenitore, poi ciò che contiene. */
+export function numeri(p: Programma): ReadonlyMap<string, number> {
+  return new Map([...visita(p)].map((b, i) => [b.id, i + 1]));
+}
+
 export function profondita(p: Programma): number {
   let max = 0;
   for (const b of p) for (const r of ramiDi(b)) max = Math.max(max, 1 + profondita(r.lista));

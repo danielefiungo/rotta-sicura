@@ -4,12 +4,12 @@ import { MISSIONI, SCOPERTA } from '../campagna/catalogo.ts';
 import type { Archivio } from '../dati/archivio.ts';
 import type { Guadagno, Premi } from '../dati/salvataggio.ts';
 import { registraVittoria } from '../dati/salvataggio.ts';
-import { Editor } from '../editor/modello.ts';
+import { Editor, listaIn } from '../editor/modello.ts';
 import type { NomeIcona } from '../grafica/icone.ts';
 import type { Evento, Stato } from '../nucleo/interprete.ts';
 import { boaIn, esegui, prossimoAtteso, statoAl, statoIniziale } from '../nucleo/interprete.ts';
 import type { Programma } from '../nucleo/programma.ts';
-import { contaBlocchi, trovaBlocco } from '../nucleo/programma.ts';
+import { contaBlocchi, numeri, trovaBlocco } from '../nucleo/programma.ts';
 import type { Cella, Colore, Mappa } from '../nucleo/tipi.ts';
 import { DURATA_SCUDO } from '../nucleo/tipi.ts';
 import { validaProgramma } from '../nucleo/validatore.ts';
@@ -89,11 +89,14 @@ export class Gioco {
   private readonly festa = h('div.festa');
   private readonly alto = h('div.alto');
   private readonly intestazione = h('div.intestazione');
+  private readonly voce = h('p');
+  private readonly tasti = h('div.tasti');
+  private readonly dettaglio = h('div.dettaglio', null, this.voce, this.tasti);
   private readonly basso = h('div.basso');
 
   constructor(s: Servizi) {
     this.s = s;
-    this.pannello = new PannelloEditor(() => this.editor, () => s.suono.effetto('incastro'));
+    this.pannello = new PannelloEditor(() => this.editor, () => s.suono.effetto('incastro'), () => this.disegnaIntestazione());
     this.radice.append(
       this.barra,
       // I comandi stanno sull'acqua, sotto la mappa; durante la prova al loro posto c'è il racconto.
@@ -138,6 +141,7 @@ export class Gioco {
     this.tornatoIndietro = false;
     this.problemaGenerale = '';
     this.intero.stesura = this.intero.prova = false;
+    this.pannello.ricomincia();
     this.pannello.problemi = [];
     this.pannello.colori = m.colori;
   }
@@ -161,6 +165,9 @@ export class Gioco {
   ridisegnaBarra(): void { this.disegnaBarra(); }
 
   /* ----------------------------------------------------------- fotogramma */
+
+  /** Vero mentre la barca si muove: solo allora servono tutti i fotogrammi. */
+  get inMoto(): boolean { return this.controllo !== null && (this.controllo.inMoto || this.controllo.animazione !== null); }
 
   fotogramma(dt: number): void {
     const c = this.controllo;
@@ -253,10 +260,14 @@ export class Gioco {
     this.pannello.problemi = problemi;
     this.problemaGenerale = problemi.filter((p) => p.blocco === null).map((p) => p.testo).join(' ') || (problemi.length ? 'Un blocco va sistemato prima di partire. È segnato in rosso.' : '');
     if (problemi.length) {
+      for (const p of problemi) this.pannello.scopri(p.blocco ?? '');
       this.editor.seleziona(null);
       this.disegnaPlancia();
       const primo = problemi.find((p) => p.blocco !== null);
-      if (primo) this.pannello.mostra(primo.blocco!);
+      if (primo) {
+        this.pannello.mostra(primo.blocco!);
+        this.pannello.mostraProblema();
+      }
       return;
     }
     this.fermaTutto();
@@ -318,8 +329,11 @@ export class Gioco {
     this.fermaTutto();
     this.fase = 'pianifica';
     this.guadagno = null;
-    this.pannello.attivo = null;
-    if (blocco && trovaBlocco(this.editor.programma, blocco)) this.editor.seleziona(blocco);
+    if (blocco && trovaBlocco(this.editor.programma, blocco)) {
+      // Se è un contenitore si apre: di solito il numero di volte o ciò che contiene è proprio la cosa da correggere.
+      this.pannello.scopri(blocco);
+      this.editor.seleziona(blocco);
+    }
     this.mostraScena(true);
     this.tuttoNuovo();
     if (blocco) this.pannello.mostra(blocco);
@@ -406,6 +420,7 @@ export class Gioco {
     this.disegnaCarte();
     this.disegnaRacconto();
     this.segnaAttivo();
+    this.disegnaDettaglio();
     this.disegnaAlto();
     this.disegnaBasso();
     this.avanzaGuida();
@@ -534,34 +549,31 @@ export class Gioco {
     }
     const r = racconta(e, c.programma);
     const passo = this.fase === 'rivedi' || this.fase === 'revisione' ? `Passo ${c.cursore + (c.animazione ? 1 : 0)} di ${c.traccia.eventi.length}` : null;
+    const n = numeri(c.programma).get(e.blocco);
     // Finché l'azione è in corso le conseguenze non si anticipano.
     const inCorso = c.animazione !== null && (e.cambiamenti.length > 0 || e.esito !== undefined);
     const note = inCorso ? e.giri.map(testoGiro).slice(0, 1) : r.note;
     const titolo = !inCorso && e.esito && e.esito.tipo !== 'esaurito' && e.esito.tipo !== 'limite'
       ? `${spiegaEsito(e, statoAl(c.traccia, e.numero), c.mappa, c.programma).titolo}.` : r.titolo;
-    svuota(this.racconto, dove, h('p', null, titolo), note.length ? h('ul', null, note.map((n) => h('li', null, n))) : null, passo ? h('span.passo', null, passo) : null);
+    svuota(this.racconto, dove, h('p', null, n ? h('span.mossa', null, `${n}.`) : null, n ? ` ${titolo}` : titolo), note.length ? h('ul', null, note.map((x) => h('li', null, x))) : null, passo ? h('span.passo', null, passo) : null);
   }
 
   private segnaAttivo(): void {
     const c = this.controllo;
     const e = c?.eventoCorrente;
     const errore = e?.esito !== undefined && e.esito.tipo !== 'arrivo' && !c?.animazione;
-    this.pannello.attivo = e ? { id: e.blocco, errore } : null;
-    for (const x of this.pannello.foglio.querySelectorAll('.attivo, .responsabile')) x.classList.remove('attivo', 'responsabile');
-    if (!e) return;
-    const el = this.pannello.foglio.querySelector<HTMLElement>(`[data-blocco="${e.blocco}"]`);
-    el?.classList.add(errore ? 'responsabile' : 'attivo');
-    this.pannello.mostra(e.blocco);
+    this.pannello.segna(e?.blocco ? { id: e.blocco, errore, giri: e.giri } : null);
+    // Lo stesso numero sta sul blocco, nel racconto e sopra la barca.
+    this.s.palco.segna(e?.blocco ? numeri(c!.programma).get(e.blocco) ?? null : null, errore);
   }
 
   private disegnaPlancia(): void {
     this.pannello.bloccato = this.fase !== 'pianifica';
-    if (this.fase === 'pianifica') this.pannello.attivo = null;
     this.disegnaAlto();
-    this.disegnaIntestazione();
     this.pannello.disegna();
+    this.disegnaIntestazione();
     this.disegnaBasso();
-    if (this.controllo) this.segnaAttivo();
+    this.segnaAttivo();
   }
 
   private disegnaAlto(): void {
@@ -609,21 +621,58 @@ export class Gioco {
     const { limiteBlocchi: limite, soglia } = this.missione;
     const oltre = limite !== undefined && costo > limite;
     const e = this.editor;
-    const scelto = e.selezionato;
+    // Annulla resta sotto il dito anche quando la riga si ridisegna.
+    const fuoco = this.intestazione.contains(document.activeElement) ? document.activeElement!.getAttribute('aria-label') : null;
+    this.intestazione.classList.toggle('con-scelta', this.fase === 'pianifica' && e.selezionato !== null);
+    this.disegnaDettaglio();
     svuota(this.intestazione,
       oltre ? h('p.avviso-limite', null, 'Per recuperare spazio cerca blocchi uguali in fila: un Ripeti con dentro il gruppo costa meno.') : null,
+      this.dettaglio,
       h('div.costo', null,
         h(`span.conta${oltre ? '.oltre' : ''}`, { 'aria-live': 'polite' }, limite !== undefined ? [`${costo} di ${limite}`, h('span.parola', null, ' blocchi')] : plurale(costo, 'blocco', 'blocchi')),
         h(`span.traguardo${costo > 0 && costo <= soglia ? '.dentro' : ''}`, { title: 'Soglia per il riconoscimento Navigatore' }, icona('stella'), `max ${soglia}`)),
       this.fase === 'pianifica' ? h('div.attrezzi', { role: 'toolbar', 'aria-label': 'Modifica il programma' },
+        this.tastoTutto('solo-telefono'),
         bottone(null, () => void e.annulla(), { icona: 'annulla', etichetta: 'Annulla', disattivo: !e.puoAnnullare }),
         bottone(null, () => void e.ripristina(), { icona: 'ripristina', etichetta: 'Ripristina', disattivo: !e.puoRipristinare }),
-        // I comandi sul singolo blocco compaiono solo quando ce n'è uno selezionato.
-        scelto ? [
-          bottone(null, () => void e.muovi(scelto, 'su'), { icona: 'su', etichetta: 'Sposta su, anche dentro e fuori dai contenitori', disattivo: !e.puoMuovere(scelto, 'su'), dati: { comando: 'su' } }),
-          bottone(null, () => void e.muovi(scelto, 'giu'), { icona: 'giu', etichetta: 'Sposta giù, anche dentro e fuori dai contenitori', disattivo: !e.puoMuovere(scelto, 'giu'), dati: { comando: 'giu' } }),
-          bottone(null, () => void e.elimina(scelto), { icona: 'cestino', etichetta: 'Elimina', classe: 'pericolo-lieve', dati: { comando: 'elimina' } }),
-        ] : bottone('Svuota', () => void e.svuota(), { disattivo: !p.length, classe: 'piatto' })) : null);
+        bottone('Svuota', () => void e.svuota(), { disattivo: !p.length, classe: 'piatto' })) : null);
+    if (fuoco) this.intestazione.querySelector<HTMLElement>(`[aria-label="${fuoco}"]:not(:disabled)`)?.focus({ preventScroll: true });
+  }
+
+  /** Apre o chiude insieme pile e contenitori. Non c'è se il programma non ne ha. */
+  private tastoTutto(classe = ''): Node | null {
+    const aperto = this.pannello.tuttoAperto;
+    if (aperto === null) return null;
+    return bottone(aperto ? 'Chiudi tutto' : 'Apri tutto', () => (aperto ? this.pannello.chiudiTutto() : this.pannello.apriTutto()), { classe: `piatto ${classe}`.trim() });
+  }
+
+  /** Quale blocco è scelto e che cosa se ne può fare, dove andrà il prossimo oppure quale è in corso. */
+  private disegnaDettaglio(): void {
+    const e = this.editor;
+    const p = e.programma;
+    const n = numeri(p);
+    const scelto = this.fase === 'pianifica' ? e.selezionato : null;
+    let testo: [string, string];
+    if (this.fase !== 'pianifica') {
+      const x = this.controllo?.eventoCorrente;
+      const b = x && trovaBlocco(p, x.blocco);
+      testo = b ? [`${n.get(b.id)}. ${nomeBlocco(b)}`, x.giri.map((g) => (g.blocco === b.id ? '' : `ripeti ${n.get(g.blocco)}: `) + testoGiro(g).toLowerCase()).join(', ') || 'blocco in corso'] : ['Alla partenza', 'il blocco in corso si accende'];
+    } else if (scelto) testo = [`${n.get(scelto)}. ${nomeBlocco(trovaBlocco(p, scelto)!)}`, 'il prossimo va dopo'];
+    else if (!p.length) testo = ['Il foglio è vuoto', 'tocca un comando per cominciare'];
+    else {
+      const { genitore, ramo, indice } = e.punto;
+      const seguente = listaIn(p, genitore, ramo)?.[indice];
+      const dentro = genitore && trovaBlocco(p, genitore);
+      testo = seguente ? [`Aggiungi prima del blocco ${n.get(seguente.id)}`, 'o tocca un blocco per cambiarlo']
+        : dentro ? [`Aggiungi dentro il blocco ${n.get(dentro.id)}`, ramo === 'altrimenti' ? 'nella parte Altrimenti' : nomeBlocco(dentro).replace(/ \/.*/, '')]
+          : ['Aggiungi in fondo', 'o tocca un blocco per cambiarlo'];
+    }
+    // Il testo cambia a ogni passo della prova, i tasti no: un clic a metà non va perso.
+    svuota(this.voce, h('strong', null, testo[0]), h('span', null, testo[1]));
+    rinnova(this.tasti, e, scelto ? h('div.attrezzi', { role: 'toolbar', 'aria-label': 'Modifica il blocco scelto' },
+        bottone(null, () => void e.muovi(e.selezionato!, 'su'), { icona: 'prima', etichetta: 'Sposta prima, anche dentro e fuori dai contenitori', disattivo: !e.puoMuovere(scelto, 'su'), dati: { comando: 'su' } }),
+        bottone(null, () => void e.muovi(e.selezionato!, 'giu'), { icona: 'dopo', etichetta: 'Sposta dopo, anche dentro e fuori dai contenitori', disattivo: !e.puoMuovere(scelto, 'giu'), dati: { comando: 'giu' } }),
+        bottone(null, () => void e.elimina(e.selezionato!), { icona: 'cestino', etichetta: 'Elimina', classe: 'pericolo-lieve', dati: { comando: 'elimina' } })) : this.tastoTutto());
   }
 
   private disegnaBasso(): void {
@@ -691,8 +740,8 @@ export class Gioco {
       const ok = t.esito.tipo === 'arrivo';
       // Quando i blocchi finiscono i cicli sono già chiusi: il giro da mostrare è quello dell'ultima azione.
       const giri = (t.esito.tipo === 'esaurito' ? t.eventi.at(-2) ?? e : e).giri.filter((g) => g.blocco !== e.blocco || t.esito.tipo === 'limite').map(testoGiro).join(', ');
-      const dove = t.esito.tipo === 'esaurito' ? 'L’ultimo blocco eseguito è' : 'Si è fermata su';
-      const colpevole = !ok && b ? h('p.colpevole', null, `${dove} «${nomeBlocco(b)}»${giri ? `, ${giri.toLowerCase()}` : ''}.`) : null;
+      const dove = t.esito.tipo === 'esaurito' ? 'L’ultimo blocco eseguito è il' : 'Si è fermata sul blocco';
+      const colpevole = !ok && b ? h('p.colpevole', null, `${dove} ${numeri(c.programma).get(b.id)}: «${nomeBlocco(b)}»${giri ? `, ${giri.toLowerCase()}` : ''}.`) : null;
       return { nome: c.mappe[i]!.nome, ok, x, colpevole };
     });
     if (this.guadagno) {

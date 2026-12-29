@@ -136,11 +136,13 @@ void main() {
   float linee = min(1.0, cresta(vCella / vec2(1.9, 1.35), 0.0) + cresta(vCella / vec2(1.9, 1.35) + vec2(0.37, 0.61), 9.0));
   col = mix(col, vec3(1.0), linee * 0.8 * smoothstep(70.0, 30.0, lontano));
 
-  // Schiuma: densa contro i massi, poi un anello che respira.
+  // Schiuma: densa contro i massi, poi un anello che respira. Al largo non ce n'è, e il calcolo si salta.
+  float schiuma = 0.0;
+  if (c.r > 0.004 || c.b > 0.0) {
   float onda = sin(tempo * 0.9 + rumore(vCella * 1.6) * 6.28) * 0.03;
   float grano = rumore(vCella * 7.0 + tempo * 0.15) * 0.65 + rumore(vCella * 17.0 - tempo * 0.2) * 0.35;
   float bordo = c.r + onda + (grano - 0.5) * 0.20;
-  float schiuma = smoothstep(0.36, 0.47, bordo) * 0.95 * (1.0 - c.b);
+  schiuma = smoothstep(0.36, 0.47, bordo) * 0.95 * (1.0 - c.b);
   schiuma = max(schiuma, (smoothstep(0.135, 0.165, bordo) - smoothstep(0.18, 0.225, bordo)) * 0.62 * (1.0 - c.b));
   // Risacca: davanti alle spiagge tre file di onde nascono al largo, corrono a riva, si stendono sulla sabbia e si spengono.
   float riva = c.r * 0.72 + c.g * 0.56 + (grano - 0.5) * 0.05 + (rumore(vCella * 1.3) - 0.5) * 0.10;
@@ -154,6 +156,7 @@ void main() {
     schiuma = max(schiuma, max(cresta, trina) * smoothstep(0.0, 0.22, v) * smoothstep(1.0, 0.82, v) * c.b);
   }
   schiuma = max(schiuma, smoothstep(0.465, 0.515, c.r + onda * 0.8 + (grano - 0.5) * 0.08) * 0.8 * c.b);
+  }
   col = mix(col, vec3(0.97, 1.0, 1.0), schiuma);
   pieno = max(pieno, schiuma);
 
@@ -226,15 +229,12 @@ export class Specchio {
     for (const i of [0, 4, 8, 12]) p[i] = -p[i]!;
     c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
 
-    const ombre = renderer.shadowMap.autoUpdate;
-    renderer.shadowMap.autoUpdate = false;
     renderer.setRenderTarget(this.bersaglio);
     renderer.setClearAlpha(0);
     renderer.clear();
     renderer.render(scena, c);
     renderer.setRenderTarget(null);
     renderer.setClearAlpha(1);
-    renderer.shadowMap.autoUpdate = ombre;
   }
 }
 
